@@ -42,6 +42,11 @@ programa acessam, ela muda junto com o `extensao/PRIVACIDADE.md` daqui.
    origem que a extensão informou e dentro dos padrões daquele emissor; `dig` igual ao resumo pedido;
    `cer` igual ao SHA-256 do certificado escolhido; tempo entre `iat - 900 s` e `exp + 900 s`. Quem
    confere é o PROGRAMA, não a extensão, e ele confere de novo em `assinar` (não guarda estado).
+   Desde a PQ-F7 do plano de criptografia pós-quântica do Confidata, o pedido pode trazer também o
+   `bilhetePq` (ML-DSA-65 sobre a mesma carga), e quem confere é `bilhete.ConferirPar`: o presente e
+   inválido recusa sempre, e o que basta é o MODO do emissor no release (`ModosDoPrograma`). 🚫 Modo
+   vindo do pedido ou do bilhete; 🚫 passar um emissor a `hibrido` antes de o servidor dele emitir os
+   dois em produção (o programa recusaria todo bilhete dele).
 2. **PIN nunca em log, disco ou resposta.** PIN em `[]byte`, zerado logo após o login. Nunca repita
    login com PIN errado sozinho: um erro de PIN encerra a operação e devolve `pin-incorreto` com o aviso
    de tentativas. No Windows o PIN é do diálogo do PROVEDOR (o programa nunca o vê), e há provedor

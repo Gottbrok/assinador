@@ -13,10 +13,13 @@ type Pedido struct {
 	ID     string
 	Op     string
 	Origem string
-	// Ref, Digest e Bilhete só em `conferir` e `assinar`.
-	Ref     string
-	Digest  string
-	Bilhete string
+	// Ref, Digest e Bilhete só em `conferir` e `assinar`. BilhetePq (PQ-F7) é opcional nas duas: o
+	// servidor no modo híbrido manda o JWS ML-DSA-65 sobre a mesma carga.
+	Ref          string
+	Digest       string
+	Bilhete      string
+	BilhetePq    string
+	TemBilhetePq bool
 	// Pin só em `assinar`, e só quando veio. É a ÚNICA cópia decodificada do PIN: quem usa chama
 	// `Zerar` logo depois do login, e em todo caminho de saída.
 	Pin    []byte
@@ -43,8 +46,8 @@ const tamanhoMaximoDaOrigem = 256
 // camposDeDados diz, por operação, os campos de `dados` obrigatórios e os opcionais. Operação fora
 // do mapa não tem `dados`.
 var camposDeDados = map[string]struct{ obrigatorios, opcionais []string }{
-	protocolo.OpConferir: {obrigatorios: []string{"ref", "digest", "bilhete"}},
-	protocolo.OpAssinar:  {obrigatorios: []string{"ref", "digest", "bilhete"}, opcionais: []string{"pin"}},
+	protocolo.OpConferir: {obrigatorios: []string{"ref", "digest", "bilhete"}, opcionais: []string{"bilhetePq"}},
+	protocolo.OpAssinar:  {obrigatorios: []string{"ref", "digest", "bilhete"}, opcionais: []string{"pin", "bilhetePq"}},
 }
 
 var operacoes = map[string]bool{
@@ -156,6 +159,13 @@ func preencher(p *Pedido, raiz valor) *protocolo.Erro {
 	// Só a forma: quem confere o bilhete é o pacote `bilhete`, na ordem do contrato.
 	if len(p.Bilhete) == 0 || len(p.Bilhete) > protocolo.TamanhoMaximoDoBilhete || !alfabetoDoJWS.MatchString(p.Bilhete) {
 		return protocolo.Novo(protocolo.BilheteInvalido, "etapa forma")
+	}
+	if pq, ok := porNome["bilhetePq"]; ok {
+		p.BilhetePq = string(pq.bytes)
+		p.TemBilhetePq = true
+		if len(p.BilhetePq) == 0 || len(p.BilhetePq) > protocolo.TamanhoMaximoDoBilhetePq || !alfabetoDoJWS.MatchString(p.BilhetePq) {
+			return protocolo.Novo(protocolo.BilheteInvalido, "etapa forma")
+		}
 	}
 	if pin, ok := porNome["pin"]; ok {
 		p.Pin = pin.bytes

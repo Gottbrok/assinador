@@ -21,6 +21,22 @@ para `protocolo/fixtures/bilhete/` com a tag e o SHA-256 de cada arquivo.
   `entrada = { origem, digest, certificadoSha256, agora }` (`agora` em segundos
   UTC) e `esperado` igual a `{ ok: true, bilhete, chave }` ou
   `{ ok: false, codigo, etapa }`.
+- `casos-par/<nome>.json` (PQ-F7): `{ nome, descricao, bilhete?, bilhetePq?, entrada, esperado }`, com
+  `entrada` igual à de `casos/` mais `modos` (`{ confidata, ushield }`, cada um `classico`, `hibrido` ou
+  `pos-quantico`) e `esperado` igual a `{ ok: true, bilhete, chave, chavePq? }` ou `{ ok: false, codigo, etapa }`.
+- `chaves.json` leva também as chaves ML-DSA-65 (`teste-pq`, `teste-ushield-pq`, `teste-dev-pq`), com
+  `jwk: { kty: 'AKP', alg: 'ML-DSA-65', pub }` (a pública crua, 1.952 bytes, em base64url).
+
+## Como conferir o par
+
+Para cada caso de `casos-par/`: conferir o `bilhete` (se veio) na ordem de `casos/` com o algoritmo ES256, o
+`bilhetePq` (se veio) na MESMA ordem com o algoritmo ML-DSA-65 (o cabeçalho diz `ML-DSA-65`, o `kid` é de uma chave
+`AKP`, a assinatura tem 3.309 bytes e confere pela ML-DSA-65 pura, contexto vazio); o presente e inválido recusa
+com a etapa dele, o clássico primeiro. Depois: `par` (os dois válidos com o MESMO segmento de carga, e chaves do
+mesmo `iss` e `ambiente`) e `modo` (o modo do `iss` da chave que conferiu: `classico` exige o ES256, `hibrido` os
+dois, `pos-quantico` o ML-DSA). Nenhum dos dois é `forma`. No aceite, `chave` é a do ES256 (ou a ML-DSA, quando só
+ela veio) e `chavePq` a ML-DSA, quando ela veio. O `kid` de uma chave ES256 num cabeçalho ML-DSA-65 (e o inverso) é
+recusa em `kid` (`pq-com-kid-de-chave-es256`, `classico-com-kid-de-chave-pq`).
 
 ## Como conferir
 

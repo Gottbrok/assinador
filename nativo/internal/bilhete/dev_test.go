@@ -25,14 +25,22 @@ func TestListaDeChavesDeTesteBateComAFixture(t *testing.T) {
 	if err := json.Unmarshal(bruto, &lidas); err != nil {
 		t.Fatal(err)
 	}
-	var daFixture []string
+	var daFixture, pubsDaFixture []string
 	for _, l := range lidas {
+		if l.Jwk.Kty == "AKP" {
+			pubsDaFixture = append(pubsDaFixture, l.Jwk.Pub)
+			continue
+		}
 		daFixture = append(daFixture, l.Jwk.X, l.Jwk.Y)
 	}
 	slices.Sort(daFixture)
 	daqui := slices.Sorted(slices.Values(jwksDeTeste))
 	if !slices.Equal(daqui, daFixture) {
 		t.Fatalf("coordenadas proibidas divergem da fixture\naqui: %v\nlá:   %v", daqui, daFixture)
+	}
+	slices.Sort(pubsDaFixture)
+	if !slices.Equal(slices.Sorted(slices.Values(pubsDeTeste)), pubsDaFixture) {
+		t.Fatal("as chaves ML-DSA de teste proibidas divergem da fixture")
 	}
 }
 
@@ -65,7 +73,8 @@ func TestArquivoDeChavesDevRecusaChaveDeTeste(t *testing.T) {
 		t.Fatal(err)
 	}
 	chaves, avisos := lerChavesDev(caminho, nil)
-	if len(chaves) != 0 || len(avisos) != 3 {
+	// Seis: as três ES256 e as três ML-DSA-65 (PQ-F7).
+	if len(chaves) != 0 || len(avisos) != 6 {
 		t.Fatalf("fixture copiada: %d chaves, avisos %v", len(chaves), avisos)
 	}
 

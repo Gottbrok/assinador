@@ -574,6 +574,15 @@ describe('leitores', () => {
     expect(lerDadosDoAssinar([DADOS_DE_ASSINAR])).toBeNull();
   });
 
+  it('lerDadosDoAssinar aceita o bilhetePq opcional (PQ-F7), com forma de JWS e teto próprio', () => {
+    const comPq = { ...DADOS_DE_ASSINAR, bilhetePq: 'a.b.c' };
+    expect(lerDadosDoAssinar(comPq)).toEqual(comPq);
+    expect(lerDadosDoAssinar({ ...DADOS_DE_ASSINAR, bilhetePq: 'sem forma' })).toBeNull();
+    expect(lerDadosDoAssinar({ ...DADOS_DE_ASSINAR, bilhetePq: 1 })).toBeNull();
+    expect(lerDadosDoAssinar({ ...DADOS_DE_ASSINAR, bilhetePq: `${'a'.repeat(8 * 1024)}.b.c` })).toBeNull();
+    expect(lerDadosDoAssinar({ ref: DADOS_DE_ASSINAR.ref, digest: DADOS_DE_ASSINAR.digest, bilhetePq: 'a.b.c' })).toBeNull();
+  });
+
   it('titularDoAssunto tira o que vem depois do `:`', () => {
     expect(titularDoAssunto('FULANA DE TAL:***********')).toBe('FULANA DE TAL');
     expect(titularDoAssunto('SEM DOCUMENTO')).toBe('SEM DOCUMENTO');

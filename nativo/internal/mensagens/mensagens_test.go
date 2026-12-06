@@ -254,3 +254,25 @@ func mesmoValor(v valor, padrao any) bool {
 	}
 	return false
 }
+
+// O `bilhetePq` (PQ-F7) é opcional em `conferir` e em `assinar`, com teto próprio de 8 KiB; fora da
+// forma, ou acima do teto, é `bilhete-invalido` na forma, como o `bilhete`.
+func TestBilhetePqOpcionalComTetoProprio(t *testing.T) {
+	pq := strings.Repeat("a", 6000) + ".b.c"
+	for _, op := range []string{"conferir", "assinar"} {
+		p, e := Decodificar([]byte(pedido(op, `{"ref":"`+ref+`","digest":"`+digest+`","bilhete":"`+jws+`","bilhetePq":"`+pq+`"}`)))
+		if e != nil || !p.TemBilhetePq || p.BilhetePq != pq {
+			t.Fatalf("%s com bilhetePq: %v %+v", op, e, p.TemBilhetePq)
+		}
+		p, e = Decodificar([]byte(pedido(op, `{"ref":"`+ref+`","digest":"`+digest+`","bilhete":"`+jws+`"}`)))
+		if e != nil || p.TemBilhetePq {
+			t.Fatalf("%s sem bilhetePq: %v", op, e)
+		}
+	}
+	for nome, b := range map[string]string{"vazio": "", "acima do teto": strings.Repeat("a", 8*1024) + ".b.c", "fora do alfabeto": "a b.c.d"} {
+		_, e := Decodificar([]byte(pedido("conferir", `{"ref":"`+ref+`","digest":"`+digest+`","bilhete":"`+jws+`","bilhetePq":"`+b+`"}`)))
+		if e == nil || e.Codigo != protocolo.BilheteInvalido {
+			t.Fatalf("%s: %v", nome, e)
+		}
+	}
+}

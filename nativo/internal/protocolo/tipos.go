@@ -4,7 +4,7 @@ package protocolo
 const Versao = 1
 
 // Limites do quadro de native messaging. A entrada é pequena (o maior pedido é um `assinar`, com
-// bilhete de até 4 KiB), e o teto corta abuso; a saída é o limite do Chrome para o que o programa
+// bilhete de até 4 KiB e o `bilhetePq` de até 8 KiB), e o teto corta abuso; a saída é o limite do Chrome para o que o programa
 // envia.
 const (
 	EntradaMaxima = 64 * 1024
@@ -13,6 +13,9 @@ const (
 
 // TamanhoMaximoDoBilhete é o teto do JWS, igual ao `TAMANHO_MAXIMO_DO_BILHETE` da biblioteca.
 const TamanhoMaximoDoBilhete = 4 * 1024
+
+// TamanhoMaximoDoBilhetePq é o teto do `bilhetePq` (ML-DSA-65), igual ao `TAMANHO_MAXIMO_DO_BILHETE_PQ` da biblioteca.
+const TamanhoMaximoDoBilhetePq = 8 * 1024
 
 // TetoDoPin cobre folgado os PINs de cartão e token (em geral de 4 a 16 dígitos), em bytes.
 const TetoDoPin = 64

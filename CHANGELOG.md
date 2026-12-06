@@ -2,6 +2,13 @@
 
 ## Não publicado
 
+- PQ-F7 do plano de criptografia pós-quântica do Confidata: o bilhete HÍBRIDO. `bilhetePq` (JWS ML-DSA-65 sobre a
+  mesma carga, teto de 8 KiB) opcional em `conferir` e `assinar`; a conferência do par (`bilhete.ConferirPar`:
+  cada JWS presente na sua ordem, depois as etapas `par` e `modo`) com o modo POR EMISSOR do release
+  (`ModosDoPrograma`, os dois em `classico` neste release); a chave pinada `AKP` (`ChaveDeJwkPq`, pelo `crypto/mldsa`
+  do Go 1.27, sem dependência nova) no gerador, no `chaves.go` e no arquivo `dev`, que recusa as chaves ML-DSA das
+  fixtures. Fixtures da biblioteca `v0.7.0` (`casos-par/`, 20 casos). A extensão repassa o `bilhetePq` com forma
+  e teto conferidos.
 - F0: `CLAUDE.md`, `README.md`, ferramenta de prova PKCS#11 (`ferramentas/prova`) e kit de medição do
   native messaging (`ferramentas/prova-mensagens`). Medições em `docs/medicoes/F0.md`.
 - Auditoria da F0: PIN vazio nunca vai ao cartão (há middleware que conta como tentativa errada); a leitura

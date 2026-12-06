@@ -3,7 +3,8 @@
 //	go generate ./internal/bilhete
 //
 // O JSON lista as chaves PÚBLICAS dos emissores de bilhete, na forma
-// `{ kid, iss, ambiente, jwk: { kty, crv, x, y } }`. Só entra chave de ambiente `producao`: o
+// `{ kid, iss, ambiente, jwk: { kty, crv, x, y } }` (ES256) ou `{ kid, iss, ambiente, jwk: { kty: "AKP",
+// alg: "ML-DSA-65", pub } }` (o `bilhetePq`, PQ-F7). Só entra chave de ambiente `producao`: o
 // gerador RECUSA qualquer outra, porque o que está em `chaves.go` vai para o build de release
 // (regra 5 do CLAUDE.md). Chave de teste mora nas fixtures, só para os testes; chave de
 // desenvolvimento mora no arquivo local, só para o build `dev`.
@@ -13,6 +14,7 @@ import (
 	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -31,9 +33,11 @@ type entrada struct {
 	Ambiente string `json:"ambiente"`
 	Jwk      struct {
 		Kty string `json:"kty"`
-		Crv string `json:"crv"`
-		X   string `json:"x"`
-		Y   string `json:"y"`
+		Crv string `json:"crv,omitempty"`
+		X   string `json:"x,omitempty"`
+		Y   string `json:"y,omitempty"`
+		Alg string `json:"alg,omitempty"`
+		Pub string `json:"pub,omitempty"`
 	} `json:"jwk"`
 }
 
@@ -93,16 +97,23 @@ func gerar(bruto []byte) ([]byte, error) {
 			return nil, fmt.Errorf("%q: kid repetido", e.Kid)
 		}
 		vistos[e.Kid] = true
-		if e.Jwk.Kty != "EC" || e.Jwk.Crv != "P-256" {
-			return nil, fmt.Errorf("%q: a JWK não é EC P-256", e.Kid)
-		}
 		if _, ok := origem.Padroes[e.Iss]; !ok {
 			return nil, fmt.Errorf("%q: emissor desconhecido", e.Kid)
 		}
-		if err := pontoP256(e.Jwk.X, e.Jwk.Y); err != nil {
-			return nil, fmt.Errorf("%q: %w", e.Kid, err)
+		switch {
+		case e.Jwk.Kty == "EC" && e.Jwk.Crv == "P-256" && e.Jwk.Alg == "" && e.Jwk.Pub == "":
+			if err := pontoP256(e.Jwk.X, e.Jwk.Y); err != nil {
+				return nil, fmt.Errorf("%q: %w", e.Kid, err)
+			}
+			fmt.Fprintf(&b, "\t{Kid: %q, Emissor: %q, Ambiente: %q, X: %q, Y: %q},\n", e.Kid, e.Iss, e.Ambiente, e.Jwk.X, e.Jwk.Y)
+		case e.Jwk.Kty == "AKP" && e.Jwk.Alg == "ML-DSA-65" && e.Jwk.Crv == "" && e.Jwk.X == "" && e.Jwk.Y == "":
+			if err := chaveMlDsa65(e.Jwk.Pub); err != nil {
+				return nil, fmt.Errorf("%q: %w", e.Kid, err)
+			}
+			fmt.Fprintf(&b, "\t{Kid: %q, Emissor: %q, Ambiente: %q, Pub: %q},\n", e.Kid, e.Iss, e.Ambiente, e.Jwk.Pub)
+		default:
+			return nil, fmt.Errorf("%q: a JWK não é EC P-256 nem AKP ML-DSA-65", e.Kid)
 		}
-		fmt.Fprintf(&b, "\t{Kid: %q, Emissor: %q, Ambiente: %q, X: %q, Y: %q},\n", e.Kid, e.Iss, e.Ambiente, e.Jwk.X, e.Jwk.Y)
 	}
 	b.WriteString("}\n")
 	return format.Source(b.Bytes())
@@ -119,6 +130,19 @@ func pontoP256(x, y string) error {
 	}
 	if _, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), append(append([]byte{0x04}, bx...), by...)); err != nil {
 		return errors.New("ponto fora da curva P-256")
+	}
+	return nil
+}
+
+// chaveMlDsa65 confere o `pub` como o programa confere ao carregar (`bilhete.ChaveDeJwkPq`): base64url
+// canônico de 1.952 bytes que forma uma chave ML-DSA-65.
+func chaveMlDsa65(pub string) error {
+	bruto, err := base64.RawURLEncoding.Strict().DecodeString(pub)
+	if err != nil || len(bruto) != 1952 || !alfabeto.MatchString(pub) {
+		return errors.New("o pub da JWK AKP precisa ser base64url de 1952 bytes")
+	}
+	if _, err := mldsa.NewPublicKey(mldsa.MLDSA65(), bruto); err != nil {
+		return errors.New("chave ML-DSA-65 inválida")
 	}
 	return nil
 }

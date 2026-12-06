@@ -14,6 +14,7 @@ package bilhete
 import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -42,6 +43,13 @@ const (
 	InteiroMaximo         = 1<<53 - 1
 	FinalidadeAssinatura  = "assinatura"
 	FinalidadeVerificacao = "verificacao"
+
+	// O `bilhetePq` (PQ-F7 do plano de criptografia pós-quântica do Confidata): o segundo JWS, ML-DSA-65 pura com
+	// contexto vazio, sobre a MESMA carga do `bilhete`.
+	AlgoritmoPq             = "ML-DSA-65"
+	TamanhoMaximoPq         = protocolo.TamanhoMaximoDoBilhetePq
+	TamanhoDaAssinaturaPq   = 3309
+	TamanhoDaChavePublicaPq = 1952
 )
 
 // FaixasDeControle são os pontos de código que saem de `doc` e `org` antes de a janela os mostrar:
@@ -98,6 +106,10 @@ const (
 	EtapaDig        Etapa = "dig"
 	EtapaCer        Etapa = "cer"
 	EtapaTempo      Etapa = "tempo"
+	// As etapas do PAR (`ConferirPar`): os dois válidos sem a mesma carga, ou de chaves de emissor ou ambiente
+	// diferentes (`par`); falta o que o modo do emissor exige (`modo`).
+	EtapaPar  Etapa = "par"
+	EtapaModo Etapa = "modo"
 )
 
 // Ordem é a sequência das etapas (a carga aparece duas vezes: objeto, depois campos).
@@ -118,27 +130,66 @@ var CodigoDaEtapa = map[Etapa]protocolo.Codigo{
 	EtapaDig:        protocolo.DigestDivergente,
 	EtapaCer:        protocolo.CertificadoDivergente,
 	EtapaTempo:      protocolo.Relogio,
+	EtapaPar:        protocolo.BilheteInvalido,
+	EtapaModo:       protocolo.BilheteInvalido,
 }
 
-// Chave é uma chave PÚBLICA pinada de emissor de bilhete.
+// Chave é uma chave PÚBLICA pinada de emissor de bilhete: ES256 (P-256, confere o `bilhete`) ou
+// ML-DSA-65 (confere o `bilhetePq`). Exatamente uma das duas partes está preenchida.
 type Chave struct {
 	Kid      string
 	Emissor  string
 	Ambiente string
 	publica  *ecdsa.PublicKey
+	pq       *mldsa.PublicKey
+}
+
+// Algoritmo é o algoritmo do JWS que esta chave confere ("" para a chave que não se formou).
+func (c Chave) Algoritmo() string {
+	switch {
+	case c.publica != nil:
+		return Algoritmo
+	case c.pq != nil:
+		return AlgoritmoPq
+	}
+	return ""
+}
+
+func conferirIdentidade(kid, emissor, ambiente string) error {
+	if kid == "" {
+		return errors.New("kid vazio")
+	}
+	if _, ok := origem.Padroes[emissor]; !ok {
+		return errors.New("emissor desconhecido")
+	}
+	if ambiente != origem.AmbienteProducao && ambiente != origem.AmbienteDev && ambiente != origem.AmbienteTeste {
+		return errors.New("ambiente desconhecido")
+	}
+	return nil
+}
+
+// ChaveDeJwkPq monta uma chave pinada ML-DSA-65 a partir do `pub` da JWK `AKP` (a pública crua, 1.952 bytes, em
+// base64url canônico), conferindo o emissor e o ambiente.
+func ChaveDeJwkPq(kid, emissor, ambiente, pub string) (Chave, error) {
+	if err := conferirIdentidade(kid, emissor, ambiente); err != nil {
+		return Chave{}, err
+	}
+	bruto, err := base64Estrito(pub)
+	if err != nil || len(bruto) != TamanhoDaChavePublicaPq || !alfabetoBase64Url.MatchString(pub) {
+		return Chave{}, errors.New("o pub da JWK AKP precisa ser base64url de 1952 bytes")
+	}
+	pq, err := mldsa.NewPublicKey(mldsa.MLDSA65(), bruto)
+	if err != nil {
+		return Chave{}, errors.New("chave ML-DSA-65 inválida")
+	}
+	return Chave{Kid: kid, Emissor: emissor, Ambiente: ambiente, pq: pq}, nil
 }
 
 // ChaveDeJwk monta uma chave pinada a partir das partes da JWK P-256, conferindo o formato (x e y
 // em base64url canônico de 32 bytes, ponto na curva), o emissor e o ambiente.
 func ChaveDeJwk(kid, emissor, ambiente, x, y string) (Chave, error) {
-	if kid == "" {
-		return Chave{}, errors.New("kid vazio")
-	}
-	if _, ok := origem.Padroes[emissor]; !ok {
-		return Chave{}, errors.New("emissor desconhecido")
-	}
-	if ambiente != origem.AmbienteProducao && ambiente != origem.AmbienteDev && ambiente != origem.AmbienteTeste {
-		return Chave{}, errors.New("ambiente desconhecido")
+	if err := conferirIdentidade(kid, emissor, ambiente); err != nil {
+		return Chave{}, err
 	}
 	bx, errX := base64Estrito(x)
 	by, errY := base64Estrito(y)
@@ -179,11 +230,13 @@ type Entrada struct {
 	Agora             time.Time
 }
 
-// Resultado da conferência. Com `OK`, `Bilhete` e `Chave`; sem, `Codigo` e `Etapa`.
+// Resultado da conferência. Com `OK`, `Bilhete` e `Chave` (e, no par com o `bilhetePq`, `ChavePq`);
+// sem, `Codigo` e `Etapa`.
 type Resultado struct {
 	OK      bool
 	Bilhete Bilhete
 	Chave   Chave
+	ChavePq *Chave
 	Codigo  protocolo.Codigo
 	Etapa   Etapa
 }
@@ -269,17 +322,31 @@ func texto(v any) (string, bool) {
 	return s, ok
 }
 
-// Conferir confere o bilhete contra as chaves pinadas e o pedido, na ordem do contrato, e para na
-// primeira falha. Nunca entra em pânico com entrada hostil.
-func Conferir(jws string, chaves []Chave, e Entrada) (resultado Resultado) {
+// Conferir confere o bilhete ES256 contra as chaves pinadas e o pedido, na ordem do contrato, e para
+// na primeira falha. Nunca entra em pânico com entrada hostil.
+func Conferir(jws string, chaves []Chave, e Entrada) Resultado {
+	return conferirUm(jws, chaves, e, Algoritmo)
+}
+
+// ConferirPq confere o `bilhetePq` sozinho, na MESMA ordem, com o algoritmo ML-DSA-65: o cabeçalho
+// diz ML-DSA-65, o `kid` é de uma chave pinada ML-DSA, a assinatura tem 3.309 bytes.
+func ConferirPq(jws string, chaves []Chave, e Entrada) Resultado {
+	return conferirUm(jws, chaves, e, AlgoritmoPq)
+}
+
+func conferirUm(jws string, chaves []Chave, e Entrada, algoritmo string) (resultado Resultado) {
 	defer func() {
 		if recover() != nil {
 			resultado = recusa(EtapaForma)
 		}
 	}()
+	teto := TamanhoMaximo
+	if algoritmo == AlgoritmoPq {
+		teto = TamanhoMaximoPq
+	}
 
 	// forma
-	if len(jws) == 0 || len(jws) > TamanhoMaximo {
+	if len(jws) == 0 || len(jws) > teto {
 		return recusa(EtapaForma)
 	}
 	partes := strings.Split(jws, ".")
@@ -306,7 +373,7 @@ func Conferir(jws string, chaves []Chave, e Entrada) (resultado Resultado) {
 	}
 
 	// alg, typ
-	if alg, _ := texto(cabecalho["alg"]); alg != Algoritmo {
+	if alg, _ := texto(cabecalho["alg"]); alg != algoritmo {
 		return recusa(EtapaAlg)
 	}
 	if typ, _ := texto(cabecalho["typ"]); typ != Tipo {
@@ -321,7 +388,7 @@ func Conferir(jws string, chaves []Chave, e Entrada) (resultado Resultado) {
 	var chave Chave
 	candidatas := 0
 	for _, c := range chaves {
-		if c.publica != nil && c.Kid == kid {
+		if c.Algoritmo() == algoritmo && c.Kid == kid {
 			chave = c
 			candidatas++
 		}
@@ -332,14 +399,24 @@ func Conferir(jws string, chaves []Chave, e Entrada) (resultado Resultado) {
 
 	// assinatura
 	assinatura, err := base64Estrito(partes[2])
-	if err != nil || len(assinatura) != 64 {
+	if err != nil {
 		return recusa(EtapaAssinatura)
 	}
-	resumo := sha256.Sum256([]byte(partes[0] + "." + partes[1]))
-	r := new(big.Int).SetBytes(assinatura[:32])
-	s := new(big.Int).SetBytes(assinatura[32:])
-	if !ecdsa.Verify(chave.publica, resumo[:], r, s) {
-		return recusa(EtapaAssinatura)
+	if algoritmo == AlgoritmoPq {
+		// ML-DSA-65 pura, contexto vazio (o padrão das Options), sobre os bytes da entrada do JWS.
+		if len(assinatura) != TamanhoDaAssinaturaPq || mldsa.Verify(chave.pq, []byte(partes[0]+"."+partes[1]), assinatura, nil) != nil {
+			return recusa(EtapaAssinatura)
+		}
+	} else {
+		if len(assinatura) != 64 {
+			return recusa(EtapaAssinatura)
+		}
+		resumo := sha256.Sum256([]byte(partes[0] + "." + partes[1]))
+		r := new(big.Int).SetBytes(assinatura[:32])
+		s := new(big.Int).SetBytes(assinatura[32:])
+		if !ecdsa.Verify(chave.publica, resumo[:], r, s) {
+			return recusa(EtapaAssinatura)
+		}
 	}
 
 	// carga: objeto

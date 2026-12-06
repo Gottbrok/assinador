@@ -101,8 +101,8 @@ quando a entrada fecha, e os filhos dos módulos morrem com ele.
 |---|---|---|
 | `ola` | nenhum | `{ versao, protocolo: 1, plataforma }` (a extensão acrescenta a versão dela) |
 | `listar` | nenhum | `{ certificados: [{ ref, der, provedor, rotuloDoProvedor, leitor?, exigePin, estadoDoPin? }], avisos: [texto] }` |
-| `conferir` | `{ ref, digest, bilhete }` | `{ emissor, organizacao, documento, finalidade, expiraEm, certificado: { assunto, emissor, validoAte, exigePin, estadoDoPin? } }` |
-| `assinar` | `{ ref, digest, bilhete, pin? }` | `{ assinatura }` |
+| `conferir` | `{ ref, digest, bilhete, bilhetePq? }` | `{ emissor, organizacao, documento, finalidade, expiraEm, certificado: { assunto, emissor, validoAte, exigePin, estadoDoPin? } }` |
+| `assinar` | `{ ref, digest, bilhete, bilhetePq?, pin? }` | `{ assinatura }` |
 | `diagnostico` | nenhum | `{ relatorio, texto }` |
 
 - `ref`: SHA-256 do DER do certificado, hexadecimal minúsculo. `digest`: o resumo SHA-256 a
@@ -164,6 +164,21 @@ O `detalhe` da recusa é `etapa <nome>`, para o suporte. As regras finas (base64
 cabeçalho decodificado em mapa, números em `float64`, limites de `doc` e `org` em pontos de
 código, as faixas de controle e de espaço) estão no `LEIAME.md` das fixtures, cada uma com o caso
 que a prova; `nativo/internal/bilhete` roda todos os casos.
+
+### O par: `bilhete` e `bilhetePq` (PQ-F7 do plano de criptografia pós-quântica do Confidata)
+
+O servidor no modo híbrido manda também o `bilhetePq`: JWS compacto `{ alg: "ML-DSA-65", typ: "assinador+jws",
+kid }` sobre a MESMA carga do `bilhete` (o segmento base64url é o mesmo, byte a byte), assinado com a ML-DSA-65
+pura, contexto vazio (3.309 bytes); teto de 8 KiB. A chave pinada dele é `jwk: { kty: "AKP", alg: "ML-DSA-65",
+pub }`, e o `kid` só confere com a chave do algoritmo do cabeçalho.
+
+O programa confere o par (`bilhete.ConferirPar`): cada JWS presente na ordem acima (o `bilhete` primeiro); o
+presente e inválido recusa com a etapa dele, em qualquer modo; depois a etapa `par` (os dois válidos com a mesma
+carga, chaves do mesmo emissor e ambiente) e a etapa `modo`, as duas `bilhete-invalido`. O MODO é por emissor e é
+do release (`bilhete.ModosDoPrograma`), nunca do pedido: `classico` exige o `bilhete`; `hibrido`, os dois;
+`pos-quantico`, o `bilhetePq`. Hoje o release confere os dois emissores em `classico`: o `bilhetePq`, quando
+vem, é conferido e tem de estar válido, mas não é exigido. Um emissor passa a `hibrido` num release novo, depois
+de o servidor dele emitir os dois em produção. As fixtures do par estão em `fixtures/bilhete/casos-par/`.
 
 **Padrões de origem por emissor:** `confidata` só `^https://[a-z0-9-]{1,63}\.confidata\.app$`;
 `ushield` só `^https://ushield\.app$`. Chave de ambiente `dev` acrescenta

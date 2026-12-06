@@ -23,6 +23,8 @@ type chaveDaFixture struct {
 		Crv string `json:"crv"`
 		X   string `json:"x"`
 		Y   string `json:"y"`
+		Alg string `json:"alg"`
+		Pub string `json:"pub"`
 	} `json:"jwk"`
 }
 
@@ -38,7 +40,13 @@ func chavesDasFixtures(t testing.TB) []Chave {
 	}
 	var chaves []Chave
 	for _, l := range lidas {
-		c, err := ChaveDeJwk(l.Kid, l.Iss, l.Ambiente, l.Jwk.X, l.Jwk.Y)
+		var c Chave
+		var err error
+		if l.Jwk.Kty == "AKP" {
+			c, err = ChaveDeJwkPq(l.Kid, l.Iss, l.Ambiente, l.Jwk.Pub)
+		} else {
+			c, err = ChaveDeJwk(l.Kid, l.Iss, l.Ambiente, l.Jwk.X, l.Jwk.Y)
+		}
 		if err != nil {
 			t.Fatalf("chave %s: %v", l.Kid, err)
 		}
@@ -163,6 +171,11 @@ func TestConstantesSaoAsDaBiblioteca(t *testing.T) {
 		InteiroMaximo          int64                      `json:"inteiroMaximo"`
 		OrdemDaConferencia     []Etapa                    `json:"ordemDaConferencia"`
 		CodigoDaEtapa          map[Etapa]protocolo.Codigo `json:"codigoDaEtapa"`
+		AlgoritmoPq            string                     `json:"algoritmoPq"`
+		TamanhoMaximoPq        int                        `json:"tamanhoMaximoDoBilhetePq"`
+		TamanhoDaAssinaturaPq  int                        `json:"tamanhoDaAssinaturaPq"`
+		TamanhoDaChavePq       int                        `json:"tamanhoDaChavePublicaPq"`
+		Modos                  []Modo                     `json:"modos"`
 	}
 	if err := json.Unmarshal(bruto, &p); err != nil {
 		t.Fatal(err)
@@ -190,6 +203,108 @@ func TestConstantesSaoAsDaBiblioteca(t *testing.T) {
 	igual("inteiro maximo", int64(InteiroMaximo), p.InteiroMaximo)
 	igual("ordem", Ordem, p.OrdemDaConferencia)
 	igual("codigo da etapa", CodigoDaEtapa, p.CodigoDaEtapa)
+	igual("algoritmo pq", AlgoritmoPq, p.AlgoritmoPq)
+	igual("tamanho pq", TamanhoMaximoPq, p.TamanhoMaximoPq)
+	igual("assinatura pq", TamanhoDaAssinaturaPq, p.TamanhoDaAssinaturaPq)
+	igual("chave pq", TamanhoDaChavePublicaPq, p.TamanhoDaChavePq)
+	igual("modos", []Modo{ModoClassico, ModoHibrido, ModoPosQuantico}, p.Modos)
+}
+
+type chaveEsperada struct {
+	Kid      string `json:"kid"`
+	Iss      string `json:"iss"`
+	Ambiente string `json:"ambiente"`
+}
+
+type casoDoPar struct {
+	Nome      string  `json:"nome"`
+	Descricao string  `json:"descricao"`
+	Bilhete   *string `json:"bilhete"`
+	BilhetePq *string `json:"bilhetePq"`
+	Entrada   struct {
+		Origem            string          `json:"origem"`
+		Digest            string          `json:"digest"`
+		CertificadoSha256 string          `json:"certificadoSha256"`
+		Agora             int64           `json:"agora"`
+		Modos             map[string]Modo `json:"modos"`
+	} `json:"entrada"`
+	Esperado struct {
+		OK      bool           `json:"ok"`
+		Bilhete *Bilhete       `json:"bilhete"`
+		Chave   *chaveEsperada `json:"chave"`
+		ChavePq *chaveEsperada `json:"chavePq"`
+		Codigo  string         `json:"codigo"`
+		Etapa   string         `json:"etapa"`
+	} `json:"esperado"`
+}
+
+func casosDoParDasFixtures(t testing.TB) []casoDoPar {
+	t.Helper()
+	arquivos, err := filepath.Glob(filepath.Join(pastaDasFixtures, "casos-par", "*.json"))
+	if err != nil || len(arquivos) < 20 {
+		t.Fatalf("esperava ao menos 20 casos do par: %d (%v)", len(arquivos), err)
+	}
+	var casos []casoDoPar
+	for _, a := range arquivos {
+		bruto, err := os.ReadFile(a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(bruto)))
+		dec.DisallowUnknownFields()
+		var c casoDoPar
+		if err := dec.Decode(&c); err != nil {
+			t.Fatalf("%s: %v", a, err)
+		}
+		casos = append(casos, c)
+	}
+	return casos
+}
+
+func mesmaChave(c Chave, e *chaveEsperada) bool {
+	return e != nil && c.Kid == e.Kid && c.Emissor == e.Iss && c.Ambiente == e.Ambiente
+}
+
+// O contrato do PAR (PQ-F7): cada caso de `casos-par/`, com TODAS as chaves e os modos do caso, dá o
+// resultado da referência em TypeScript, inclusive a ETAPA.
+func TestConfereOsCasosDoPar(t *testing.T) {
+	chaves := chavesDasFixtures(t)
+	for _, c := range casosDoParDasFixtures(t) {
+		t.Run(c.Nome, func(t *testing.T) {
+			r := ConferirPar(Par{Bilhete: c.Bilhete, BilhetePq: c.BilhetePq}, chaves, Entrada{
+				Origem:            c.Entrada.Origem,
+				Digest:            c.Entrada.Digest,
+				CertificadoSha256: c.Entrada.CertificadoSha256,
+				Agora:             time.Unix(c.Entrada.Agora, 0),
+			}, c.Entrada.Modos)
+			if r.OK != c.Esperado.OK {
+				t.Fatalf("%s\nok = %v (%s/%s), esperado %v", c.Descricao, r.OK, r.Codigo, r.Etapa, c.Esperado.OK)
+			}
+			if !r.OK {
+				if string(r.Codigo) != c.Esperado.Codigo || string(r.Etapa) != c.Esperado.Etapa {
+					t.Fatalf("%s\nparou em %s/%s, esperado %s/%s", c.Descricao, r.Codigo, r.Etapa, c.Esperado.Codigo, c.Esperado.Etapa)
+				}
+				return
+			}
+			if c.Esperado.Bilhete == nil || r.Bilhete != *c.Esperado.Bilhete {
+				t.Fatalf("%s\nbilhete %+v\nesperado %+v", c.Descricao, r.Bilhete, c.Esperado.Bilhete)
+			}
+			if !mesmaChave(r.Chave, c.Esperado.Chave) {
+				t.Fatalf("chave %+v, esperado %+v", r.Chave, c.Esperado.Chave)
+			}
+			if (r.ChavePq == nil) != (c.Esperado.ChavePq == nil) || (r.ChavePq != nil && !mesmaChave(*r.ChavePq, c.Esperado.ChavePq)) {
+				t.Fatalf("chavePq %+v, esperado %+v", r.ChavePq, c.Esperado.ChavePq)
+			}
+		})
+	}
+}
+
+// O release confere todo emissor em `classico` até o servidor dele emitir os dois bilhetes em
+// produção: virar o modo aqui é decisão de um release, com o servidor já híbrido.
+func TestModosDoReleaseSaoClassicos(t *testing.T) {
+	if len(ModosDoPrograma) != 2 || ModosDoPrograma["confidata"] != ModoClassico || ModosDoPrograma["ushield"] != ModoClassico {
+		t.Fatalf("modos do release: %v", ModosDoPrograma)
+	}
 }
 
 // Entrada hostil nunca derruba a conferência, e nunca passa sem chave.

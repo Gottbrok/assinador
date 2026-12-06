@@ -48,8 +48,9 @@ func TestReleaseSemChaveDevNemTeste(t *testing.T) {
 	var chaves []struct {
 		Kid string `json:"kid"`
 		Jwk struct {
-			X string `json:"x"`
-			Y string `json:"y"`
+			X   string `json:"x"`
+			Y   string `json:"y"`
+			Pub string `json:"pub"`
 		} `json:"jwk"`
 	}
 	if err := json.Unmarshal(bruto, &chaves); err != nil {
@@ -62,7 +63,12 @@ func TestReleaseSemChaveDevNemTeste(t *testing.T) {
 		"build de DESENVOLVIMENTO",
 	}
 	for _, c := range chaves {
-		proibidos = append(proibidos, c.Jwk.X, c.Jwk.Y)
+		// A ES256 pelas coordenadas, a ML-DSA-65 (PQ-F7) pelo `pub`: nenhuma chave de teste vai ao release.
+		for _, parte := range []string{c.Jwk.X, c.Jwk.Y, c.Jwk.Pub} {
+			if parte != "" {
+				proibidos = append(proibidos, parte)
+			}
+		}
 	}
 	// Nem o ID da extensão de desenvolvimento, que qualquer um reproduz com a chave pública.
 	var extensaoDev struct {

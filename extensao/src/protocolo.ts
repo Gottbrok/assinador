@@ -30,6 +30,8 @@ export const TAMANHO_MAXIMO_DA_MENSAGEM = 64 * 1024;
 
 /** `TAMANHO_MAXIMO_DO_BILHETE` da biblioteca (e da fixture). */
 export const TAMANHO_MAXIMO_DO_BILHETE: number = fixture.tamanhoMaximoDoBilhete;
+/** `TAMANHO_MAXIMO_DO_BILHETE_PQ` da biblioteca (e da fixture): o teto do `bilhetePq` ML-DSA-65 (PQ-F7). */
+export const TAMANHO_MAXIMO_DO_BILHETE_PQ: number = fixture.tamanhoMaximoDoBilhetePq;
 
 export const CODIGOS_DE_ERRO: readonly string[] = Object.freeze([...fixture.codigosDeErro]);
 

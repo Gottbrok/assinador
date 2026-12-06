@@ -6,6 +6,21 @@
   "validadeS": 300,
   "toleranciaS": 900,
   "tamanhoMaximoDoBilhete": 4096,
+  "algoritmoPq": "ML-DSA-65",
+  "tamanhoMaximoDoBilhetePq": 8192,
+  "tamanhoDaAssinaturaPq": 3309,
+  "tamanhoDaChavePublicaPq": 1952,
+  "modos": [
+    "classico",
+    "hibrido",
+    "pos-quantico"
+  ],
+  "ordemDoPar": [
+    "bilhete",
+    "bilhetePq",
+    "par",
+    "modo"
+  ],
   "limiteDoDocumento": 200,
   "limiteDaOrganizacao": 120,
   "emissores": [
@@ -118,7 +133,9 @@
     "padrao": "origem-recusada",
     "dig": "digest-divergente",
     "cer": "certificado-divergente",
-    "tempo": "relogio"
+    "tempo": "relogio",
+    "par": "bilhete-invalido",
+    "modo": "bilhete-invalido"
   },
   "codigosDeErro": [
     "origem-recusada",

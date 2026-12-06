@@ -2,13 +2,15 @@ package bilhete
 
 //go:generate go run ./gerar -entrada ../../../protocolo/chaves-publicas.json -saida chaves.go
 
-// jwkPinada é uma entrada do `chaves.go` gerado: as partes públicas de uma JWK P-256.
+// jwkPinada é uma entrada do `chaves.go` gerado: as partes públicas de uma JWK P-256 (`X` e `Y`) ou
+// ML-DSA-65 (`Pub`, a JWK `AKP`).
 type jwkPinada struct {
 	Kid      string
 	Emissor  string
 	Ambiente string
 	X        string
 	Y        string
+	Pub      string
 }
 
 // ChavesDoPrograma são as chaves em que ESTE programa acredita: as de produção pinadas em
@@ -22,7 +24,13 @@ func ChavesDoPrograma() ([]Chave, []string) {
 	chaves := make([]Chave, 0, len(chavesPinadas))
 	var avisos []string
 	for _, p := range chavesPinadas {
-		c, err := ChaveDeJwk(p.Kid, p.Emissor, p.Ambiente, p.X, p.Y)
+		var c Chave
+		var err error
+		if p.Pub != "" {
+			c, err = ChaveDeJwkPq(p.Kid, p.Emissor, p.Ambiente, p.Pub)
+		} else {
+			c, err = ChaveDeJwk(p.Kid, p.Emissor, p.Ambiente, p.X, p.Y)
+		}
 		if err != nil {
 			avisos = append(avisos, "chave pinada "+p.Kid+" recusada: "+err.Error())
 			continue

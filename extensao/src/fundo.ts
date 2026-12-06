@@ -48,6 +48,7 @@ import {
   RESERVA_DEPOIS_DA_CONFIRMACAO_MS,
   RESERVA_DEPOIS_DA_PERMISSAO_MS,
   TAMANHO_MAXIMO_DO_BILHETE,
+  TAMANHO_MAXIMO_DO_BILHETE_PQ,
   VALIDADE_DO_OLA_MS,
   type OperacaoDaPagina,
   type Resultado,
@@ -115,15 +116,23 @@ export function prazoDoPasso(teto: number, resta: number, reserva = 0): number {
   return Math.min(teto, resta - reserva);
 }
 
-/** Os dados de `assinar` com forma estrita, ou `null`. */
-export function lerDadosDoAssinar(dados: unknown): { ref: string; digest: string; bilhete: string } | null {
+/**
+ * Os dados de `assinar` com forma estrita, ou `null`. O `bilhetePq` (o JWS ML-DSA-65 do modo híbrido, PQ-F7) é
+ * opcional, com teto próprio; quem o confere é o programa, a extensão só recusa o que nem forma tem.
+ */
+export function lerDadosDoAssinar(dados: unknown): { ref: string; digest: string; bilhete: string; bilhetePq?: string } | null {
   if (!ehObjeto(dados)) return null;
   const chaves = Object.keys(dados);
-  if (chaves.length !== 3 || !chaves.every((k) => k === 'ref' || k === 'digest' || k === 'bilhete')) return null;
-  const { ref, digest, bilhete } = dados;
+  const permitidas = ['ref', 'digest', 'bilhete', 'bilhetePq'];
+  if (!chaves.every((k) => permitidas.includes(k)) || !['ref', 'digest', 'bilhete'].every((k) => chaves.includes(k))) return null;
+  const { ref, digest, bilhete, bilhetePq } = dados;
   if (typeof ref !== 'string' || !FORMA_HEX64.test(ref)) return null;
   if (typeof digest !== 'string' || !FORMA_HEX64.test(digest)) return null;
   if (typeof bilhete !== 'string' || bilhete.length > TAMANHO_MAXIMO_DO_BILHETE || !FORMA_DO_BILHETE.test(bilhete)) return null;
+  if (chaves.includes('bilhetePq')) {
+    if (typeof bilhetePq !== 'string' || bilhetePq.length > TAMANHO_MAXIMO_DO_BILHETE_PQ || !FORMA_DO_BILHETE.test(bilhetePq)) return null;
+    return { ref, digest, bilhete, bilhetePq };
+  }
   return { ref, digest, bilhete };
 }
 
