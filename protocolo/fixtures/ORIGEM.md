@@ -6,7 +6,7 @@ COPIADAS da biblioteca, nunca editadas aqui: para mudar um caso, mude a tabela d
 de novo lá, publique a tag e copie de novo.
 
 - Repositório: `Gottbrok/icp-brasil`
-- Tag: `v0.7.0` (commit `14ac53e981705d36a205183b18095ed568c7b5a7`): o bilhete híbrido (PQ-F7), com `casos-par/` e as chaves ML-DSA de teste.
+- Tag: `v0.7.0` (commit `749dd7c50d9bc0ffba63a610436b34e4c32439fb`): o bilhete híbrido (PQ-F7), com `casos-par/` e as chaves ML-DSA de teste.
 - Pasta de origem: `tests/fixtures/bilhete/`
 - Como foram copiadas: `git archive v0.7.0 tests/fixtures/bilhete | tar -x -C protocolo/fixtures/bilhete --strip-components=3`
 
