@@ -27,9 +27,10 @@ func ExtensoesChrome() []string {
 // recusa a chamada da extensão dela (falha fechada).
 //
 // Chrome Web Store: item "Assinador uShield" do editor Confidata, rascunho criado em 2026-12-13.
-// Edge Add-ons: entra quando o rascunho de lá existir.
+// Edge Add-ons: item "Assinador uShield" do editor Confidata, rascunho criado em 2026-12-13.
 var extensoesChromePublicadas = []string{
 	"feaidkblpljolcahlhnpnobgckjjaffn", // Chrome Web Store
+	"hnekhbpfhddpimmlplonlbfhjfjojiom", // Edge Add-ons
 }
 
 var idDoChrome = regexp.MustCompile(`^[a-p]{32}$`)
