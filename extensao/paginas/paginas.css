@@ -39,6 +39,13 @@
   box-sizing: border-box;
 }
 
+/* O atributo `hidden` vence qualquer `display` de classe: sem isto, `.consentimento { display: flex }`
+   mostrava no Chrome a caixa de consentimento do diagnóstico, que só existe no Firefox (achado nas
+   capturas das lojas, 2026-12-13). */
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;

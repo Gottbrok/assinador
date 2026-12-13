@@ -187,12 +187,13 @@ O Edge dá à extensão um ID PRÓPRIO, diferente do da Chrome Web Store: os doi
 - [ ] O encarregado de dados configurado no ushield (`USHIELD_ENCARREGADO_NOME` e
       `USHIELD_ENCARREGADO_EMAIL`): sem ele, a política diz que o contato "será publicado", e as lojas
       esperam um contato na política.
-- [ ] Os ícones definitivos, com a marca do uShield: os de `extensao/icones/` são PROVISÓRIOS
-      (`scripts/gerar-icones-provisorios.mjs`). A página do item nas lojas também pede o ícone (o de
-      128 px).
-- [ ] As capturas de tela, com os ícones definitivos e o programa de release: a janela de permissão, a
-      de confirmação e as opções. A Chrome Web Store pede de uma a cinco, em 1280 x 800 ou 640 x 400,
-      e o bloco promocional pequeno, de 440 x 280.
+- [x] Os ícones definitivos, com o escudo do uShield (2026-12-13): `extensao/icones/` e o da loja em
+      `docs/lojas/icone-128.png`, gerados por `docs/lojas/fonte/icones.cjs`.
+- [x] As capturas de tela (2026-12-13): a confirmação, a permissão, a verificação de identidade e as
+      opções, em 1280 x 800, e o bloco promocional de 440 x 280, em `docs/lojas/` (como refazer em
+      `docs/lojas/fonte/LEIA-ME.md`).
+- [x] O rascunho na Chrome Web Store (2026-12-13): item "Assinador uShield" do editor Confidata,
+      ID `feaidkblpljolcahlhnpnobgckjjaffn`, contato `suporte@confidata.com.br`.
 - [ ] As contas de desenvolvedor das três lojas e o e-mail de contato delas (atos do Cairo).
 - [ ] Os rascunhos na Chrome Web Store e no Edge, que dão os dois IDs: eles entram em
       `origem.ExtensoesChrome()`, e só então o programa e os manifestos de produção saem (sem os IDs,

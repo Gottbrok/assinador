@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 800px; overflow: hidden; }
+  body { font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #12283f;
+    background: radial-gradient(circle at 18% 22%, #e3f3f0 0, #f4faf9 38%, #ffffff 70%); display: flex; align-items: center; }
+  .texto { width: 560px; padding: 0 40px 0 88px; }
+  .marca { display: flex; align-items: center; gap: 14px; margin-bottom: 44px; }
+  .marca img { width: 52px; height: 52px; }
+  .marca span { font-size: 26px; font-weight: 700; letter-spacing: -0.3px; color: #213e5e; }
+  .marca b { color: #216e64; }
+  h1 { font-size: 44px; line-height: 1.12; font-weight: 750; letter-spacing: -0.8px; color: #12283f; margin-bottom: 22px; }
+  p.sub { font-size: 21px; line-height: 1.5; color: #3d5266; }
+  .faixa { margin-top: 36px; display: inline-flex; gap: 10px; align-items: center; font-size: 15px; color: #216e64;
+    background: #e6f4f1; border: 1px solid #b9e0d9; border-radius: 999px; padding: 8px 16px; font-weight: 600; }
+  .palco { flex: 1; display: flex; justify-content: center; align-items: center; height: 100%; position: relative; }
+  .fundo-app { position: absolute; inset: 70px 40px 70px 10px; border-radius: 18px; background: #ffffff;
+    border: 1px solid #dbe7e5; box-shadow: 0 10px 40px rgba(18,40,63,.07); overflow: hidden; }
+  .fundo-app .barra { height: 44px; background: #f2f6f8; border-bottom: 1px solid #e3eaee; display: flex; align-items: center; padding: 0 16px; gap: 8px; }
+  .fundo-app .barra i { width: 11px; height: 11px; border-radius: 50%; background: #d7dfe5; display: inline-block; }
+  .fundo-app .url { margin-left: 14px; flex: 1; height: 26px; border-radius: 13px; background: #fff; border: 1px solid #e3eaee;
+    font-size: 13px; color: #5a6b7a; display: flex; align-items: center; padding: 0 12px; }
+  .fundo-app .linhas { padding: 34px 36px; }
+  .fundo-app .linhas div { height: 14px; border-radius: 7px; background: #edf2f4; margin-bottom: 16px; }
+  .janela { position: relative; top: 34px; width: 422px; border-radius: 10px; overflow: hidden; background: #fff;
+    box-shadow: 0 24px 60px rgba(18,40,63,.28), 0 2px 8px rgba(18,40,63,.12); border: 1px solid #c9d3da; }
+  .janela .titulo { height: 32px; background: #dfe5ea; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 13px; color: #2b3a47; }
+  .janela .titulo img { width: 16px; height: 16px; }
+  .janela iframe { display: block; border: 0; width: 420px; background: #fff; }
+</style></head>
+<body>
+  <section class="texto">
+    <div class="marca"><img src="ushield-icone.svg" alt=""><span>Assinador <b>uShield</b></span></div>
+    <h1 id="h1"></h1>
+    <p class="sub" id="sub"></p>
+    <div class="faixa" id="faixa"></div>
+  </section>
+  <section class="palco">
+    <div class="fundo-app"><div class="barra"><i></i><i></i><i></i><div class="url" id="url"></div></div>
+      <div class="linhas"><div style="width:62%"></div><div style="width:88%"></div><div style="width:74%"></div><div style="width:81%"></div><div style="width:55%"></div><div style="width:69%"></div></div></div>
+    <div class="janela"><div class="titulo"><img src="icones/16.png" alt="">Assinador uShield</div><div id="vaga"></div></div>
+  </section>
+<script>
+  const CENAS = {
+    confirmar: {
+      pagina: 'confirmar.html?fluxo=demo', altura: 528, url: 'https://suaempresa.confidata.app/assinaturas',
+      h1: 'Você confere o que vai assinar', sub: 'O documento, o endereço que pede e o seu certificado aparecem antes do PIN. Nada é assinado sem a sua confirmação.',
+      faixa: 'Certificado ICP-Brasil no cartão ou token',
+      dados: { host: 'suaempresa.confidata.app', organizacao: 'Exemplo Serviços Ltda', documento: 'Contrato de prestação de serviços 2026-118.pdf', finalidade: 'assinatura',
+        certificado: { titular: 'MARIA EXEMPLO DA SILVA', emissor: 'AC Exemplo RFB', validoAte: '2027-09-30T23:59:59Z' }, exigePin: true, estadoDoPin: 'ok' },
+      pin: '••••••',
+    },
+    permitir: {
+      pagina: 'permitir.html?fluxo=demo', altura: 288, url: 'https://ushield.app/assinar',
+      h1: 'Cada endereço pede a sua permissão', sub: 'Um sistema só usa o seu certificado depois que você permite, uma vez. A extensão funciona apenas no Confidata e no uShield.',
+      faixa: 'Você decide quem pode pedir assinaturas',
+      dados: { host: 'ushield.app' },
+    },
+    verificacao: {
+      pagina: 'confirmar.html?fluxo=demo', altura: 528, url: 'https://ushield.app/verificar',
+      h1: 'Confirme a sua identidade com o cartão', sub: 'No uShield, o certificado do seu cartão ou token confirma quem você é, com a mesma janela de conferência.',
+      faixa: 'O PIN não sai do seu computador',
+      dados: { host: 'ushield.app', organizacao: 'uShield', documento: 'Verificação de identidade', finalidade: 'verificacao',
+        certificado: { titular: 'MARIA EXEMPLO DA SILVA', emissor: 'AC Exemplo RFB', validoAte: '2027-09-30T23:59:59Z' }, exigePin: true, estadoDoPin: 'ok' },
+      pin: '••••••',
+    },
+    opcoes: {
+      pagina: 'opcoes.html', altura: 560, maximo: 600, url: 'chrome://extensions/?options=assinador-ushield',
+      h1: 'Você controla tudo nas opções', sub: 'Veja os endereços permitidos, remova quando quiser e confira a versão do programa instalado.',
+      faixa: 'Código aberto, sem conexão com a internet',
+      armazenado: { 'permissao:https://ushield.app': { desde: '2026-12-10T14:20:00Z' }, 'permissao:https://suaempresa.confidata.app': { desde: '2026-12-12T09:05:00Z' } },
+    },
+  };
+  const nome = new URLSearchParams(location.search).get('cena') || 'confirmar';
+  const c = CENAS[nome];
+  window.__CENA__ = c;
+  document.getElementById('h1').textContent = c.h1;
+  document.getElementById('sub').textContent = c.sub;
+  document.getElementById('faixa').textContent = c.faixa;
+  document.getElementById('url').textContent = c.url;
+  const f = document.createElement('iframe');
+  f.src = c.pagina; f.style.height = c.altura + 'px'; f.id = 'janela';
+  f.addEventListener('load', () => {
+    const medir = () => { const h = f.contentDocument.documentElement.scrollHeight; f.style.height = Math.min(h, c.maximo || 640) + 'px'; };
+    setTimeout(medir, 300); setTimeout(medir, 900);
+  });
+  document.getElementById('vaga').appendChild(f);
+</script>
+</body></html>
