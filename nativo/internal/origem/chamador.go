@@ -23,9 +23,14 @@ func ExtensoesChrome() []string {
 }
 
 // extensoesChromePublicadas são os IDs da extensão na Chrome Web Store e no Edge Add-ons. Eles só
-// existem a partir do rascunho do item na loja, e os DEFINITIVOS entram na F7a. Até lá a lista é
-// vazia, e o programa de release recusa chamada do Chrome e do Edge (falha fechada).
-var extensoesChromePublicadas []string
+// existem a partir do rascunho do item na loja (F7a). Sem o ID de uma loja, o programa de release
+// recusa a chamada da extensão dela (falha fechada).
+//
+// Chrome Web Store: item "Assinador uShield" do editor Confidata, rascunho criado em 2026-12-13.
+// Edge Add-ons: entra quando o rascunho de lá existir.
+var extensoesChromePublicadas = []string{
+	"feaidkblpljolcahlhnpnobgckjjaffn", // Chrome Web Store
+}
 
 var idDoChrome = regexp.MustCompile(`^[a-p]{32}$`)
 
