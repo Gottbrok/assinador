@@ -193,7 +193,10 @@ O Edge dá à extensão um ID PRÓPRIO, diferente do da Chrome Web Store: os doi
       opções, em 1280 x 800, e o bloco promocional de 440 x 280, em `docs/lojas/` (como refazer em
       `docs/lojas/fonte/LEIA-ME.md`).
 - [x] O rascunho na Chrome Web Store (2026-12-13): item "Assinador uShield" do editor Confidata,
-      ID `feaidkblpljolcahlhnpnobgckjjaffn`, contato `suporte@confidata.com.br`.
+      ID `feaidkblpljolcahlhnpnobgckjjaffn`, contato `suporte@confidata.com.br`. Ficha, privacidade e
+      imagens preenchidas, e ENVIADO À ANÁLISE pelo Cairo em 2026-12-13, com o pacote do build local
+      (antes da release publicada e sem as instruções de teste): se a análise pedir o programa, publicar
+      a release e reenviar com o zip dela.
 - [ ] As contas de desenvolvedor das três lojas e o e-mail de contato delas (atos do Cairo).
 - [ ] Os rascunhos na Chrome Web Store e no Edge, que dão os dois IDs: eles entram em
       `origem.ExtensoesChrome()`, e só então o programa e os manifestos de produção saem (sem os IDs,
