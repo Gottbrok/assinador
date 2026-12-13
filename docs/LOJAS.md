@@ -200,6 +200,12 @@ O Edge dá à extensão um ID PRÓPRIO, diferente do da Chrome Web Store: os doi
 - [x] As contas de desenvolvedor das três lojas (2026-12-13): Chrome Web Store (editor Confidata),
       Partner Center da Microsoft (verificação da empresa em andamento; o painel do Edge só abre depois
       dela) e addons.mozilla.org (perfil Confidata, conta cairo@confidata.com.br com dois passos).
+- [x] Edge Add-ons (2026-12-13): rascunho "Assinador uShield" do editor Confidata, ID
+      `hnekhbpfhddpimmlplonlbfhjfjojiom`, pacote do commit 3e2beff, Productivity, pública, privacidade igual à
+      da Chrome. O Partner Center EXIGE ficha para cada idioma do pacote (pt_BR e es): sem a espanhola, "Store
+      listings" fica incompleta e o "Publish" não libera. A descrição não aceita URL com curinga
+      (`https://*.confidata.app` dá "URL broken or invalid"): a frase diz "os subdomínios de confidata.app".
+      Logo de 300 x 300 em `docs/lojas/logo-300.png`.
 - [x] addons.mozilla.org (2026-12-13): item `assinador-ushield` enviado à análise com o pacote do
       commit 3e2beff (SOURCE_DATE_EPOCH=1797176090, SHA-256 99c3bd60...6f0000, reproduzido a partir
       do arquivo de fontes), as fontes anexadas, a política em texto, as notas em inglês e, depois, o
