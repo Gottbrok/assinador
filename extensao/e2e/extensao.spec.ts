@@ -1,4 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { chromium, expect, test, type BrowserContext, type Page } from '@playwright/test';
+
+/** A versão da extensão sai do `package.json`, a fonte que o build e a release usam (subir a versão não quebra a jornada). */
+const VERSAO_DA_EXTENSAO: string = JSON.parse(readFileSync(resolve(import.meta.dirname, '..', 'package.json'), 'utf8')).version;
 
 /**
  * A extensão de verdade, no Chromium, com o programa de desenvolvimento e o SoftHSM fazendo o papel
@@ -74,7 +80,7 @@ async function preparar(certificado: Certificado, documento: string) {
 
 test('ola responde as duas versões, sem permissão e sem janela', async () => {
   const r = await pedir('ola');
-  expect(r).toEqual({ ok: true, dados: { extensao: { versao: '1.0.0' }, nativo: { versao: '1.0.0', protocolo: 1, plataforma: expect.stringMatching(/^linux-/) } } });
+  expect(r).toEqual({ ok: true, dados: { extensao: { versao: VERSAO_DA_EXTENSAO }, nativo: { versao: '1.0.0', protocolo: 1, plataforma: expect.stringMatching(/^linux-/) } } });
   expect(contexto.pages().filter((p) => p.url().startsWith('chrome-extension://'))).toHaveLength(0);
 });
 
