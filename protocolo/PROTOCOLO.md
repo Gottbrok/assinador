@@ -188,8 +188,10 @@ de o servidor dele emitir os dois em produção. As fixtures do par estão em `f
 
 - `chaves-publicas.json` lista as chaves PÚBLICAS de produção, `{ kid, iss, ambiente: "producao", jwk }`.
   `nativo/internal/bilhete/chaves.go` é GERADO dele (`go generate ./internal/bilhete`), e o gerador
-  recusa qualquer outro ambiente. Hoje a lista é vazia: o programa de release não aceita bilhete
-  nenhum até a F7a pinar as chaves de produção (falha fechada).
+  recusa qualquer outro ambiente. Desde a F7a (2026-12-13) a lista pina `confidata-2026-1` (ES256),
+  `confidata-pq-2026-1` (ML-DSA-65, do `bilhetePq`), `ushield-2026-1` e `ushield-2026-2` (ES256),
+  todas geradas INATIVAS nos consoles de produção; cada emissor ativa a sua só depois de o programa
+  que a pina estar publicado.
 - As chaves de TESTE ficam só nas fixtures, e só os testes as usam. As privadas delas são públicas
   (sementes no `LEIAME.md`).
 - O build com a tag `dev` lê também `~/.config/confidata-assinador/chaves-dev.json` (mesma forma),
