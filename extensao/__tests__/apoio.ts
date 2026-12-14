@@ -133,11 +133,13 @@ export function erro(p: PedidoRecebido, codigo: string, detalhe?: unknown): unkn
 
 /** Janelas roteirizadas: cada `esperar` fica registrada e o teste decide o desfecho. */
 export class JanelasFalsas implements Janelas {
-  abertas: { pagina: string; dados: unknown; prazoMs: number; resolver: (d: Desfecho<unknown>) => void }[] = [];
+  abertas: { pagina: string; dados: unknown; prazoMs: number; manterAberta: boolean; resolver: (d: Desfecho<unknown>) => void }[] = [];
+  /** Os fluxos das janelas mantidas abertas que o fundo encerrou, na ordem. */
+  encerradas: string[] = [];
 
-  esperar<T>(pagina: string, _largura: number, _altura: number, dados: unknown, prazoMs: number, interromper?: Promise<unknown>): Promise<Desfecho<T>> {
+  esperar<T>(pagina: string, _largura: number, _altura: number, dados: unknown, prazoMs: number, interromper?: Promise<unknown>, manterAberta = false): Promise<Desfecho<T>> {
     return new Promise((resolver) => {
-      const aberta = { pagina, dados, prazoMs, resolver: resolver as (d: Desfecho<unknown>) => void };
+      const aberta = { pagina, dados, prazoMs, manterAberta, resolver: resolver as (d: Desfecho<unknown>) => void };
       this.abertas.push(aberta);
       void interromper?.then(() => {
         const i = this.abertas.indexOf(aberta);
@@ -160,11 +162,18 @@ export class JanelasFalsas implements Janelas {
     return false;
   }
 
-  /** Resolve a última janela aberta com a página dada. */
+  encerrar(fluxo: string): void {
+    this.encerradas.push(fluxo);
+  }
+
+  /**
+   * Resolve a última janela aberta com a página dada. A decisão de uma janela mantida aberta leva o
+   * `fluxo` (`mantida-<página>`), como a de verdade, para o teste conferir que o fundo a encerra.
+   */
   responder(pagina: string, d: Desfecho<unknown>): void {
     const j = [...this.abertas].reverse().find((a) => a.pagina === pagina);
     if (!j) throw new Error(`nenhuma janela ${pagina} aberta`);
     this.abertas.splice(this.abertas.indexOf(j), 1);
-    j.resolver(d);
+    j.resolver(d.tipo === 'decisao' && j.manterAberta ? { ...d, fluxo: `mantida-${pagina}` } : d);
   }
 }

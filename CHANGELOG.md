@@ -2,6 +2,14 @@
 
 ## Não publicado
 
+- A confirmação da assinatura fica ABERTA depois de "Assinar", até o programa responder, dizendo que está assinando
+  e, quando o PIN é da leitora ou do programa do cartão, onde digitá-lo; o fundo a fecha no fim, em qualquer desfecho
+  (`janelas.esperar(..., manterAberta)` e `janelas.encerrar`). No Windows, o diálogo de PIN do driver nasce filho da
+  janela que está na frente quando o programa assina (`janelaDoDialogo`), e ela era a confirmação que a extensão
+  fechava no mesmo instante: conforme quem chegava primeiro, o diálogo ficava sem janela visível, ia para trás do
+  navegador, ou aparecia (o teste do Cairo com o cartão A3 em produção, 2026-12-14: a primeira tentativa esperou
+  100 s por um PIN que não se via, a segunda assinou). Textos `assinandoPinNoPrograma` e `assinandoNoCartao` em pt-BR
+  e es; testes das janelas e do fundo, e a jornada confere que a janela fecha depois da resposta.
 - F7d: o repositório APT e DNF em `https://pacotes.ushield.app`. O pacote de produção se inscreve nele
   (`/etc/apt/sources.list.d/assinador-ushield.sources` com `Signed-By: /usr/share/keyrings/assinador-ushield.gpg`;
   `/etc/yum.repos.d/assinador-ushield.repo` com `gpgcheck=1` e `repo_gpgcheck=1`), como conffile e

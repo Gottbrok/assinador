@@ -344,6 +344,9 @@ export function criarFundo(amb: AmbienteDoFundo): Fundo {
         resolver();
       }),
     );
+    // A confirmação fica aberta depois do clique, até o programa responder: no Windows, o diálogo de PIN
+    // do driver nasce filho da janela da frente na hora de assinar, que tem de ser ESTA (`janelas.ts`).
+    let janelaMantida: string | undefined;
     try {
       const conferido = await ateAPaginaSair(p.pedir('conferir', origem, dados, resta(limite)), saiu, PAGINA_SAIU);
       if (!conferido.ok) return conferido;
@@ -352,7 +355,7 @@ export function criarFundo(amb: AmbienteDoFundo): Fundo {
       if (janela.estadoDoPin === 'bloqueado') return falha('token-bloqueado', 'o token já está bloqueado');
       const prazo = prazoDoPasso(PRAZO_DA_DECISAO_MS, resta(limite), RESERVA_DEPOIS_DA_CONFIRMACAO_MS);
       if (prazo <= 0) return falha('tempo-esgotado', 'sem tempo para a janela de confirmação');
-      const d = await amb.janelas.esperar<unknown>('confirmar.html', 420, 560, janela, prazo, saiu ? Promise.race([saiu, programaCaiu]) : programaCaiu);
+      const d = await amb.janelas.esperar<unknown>('confirmar.html', 420, 560, janela, prazo, saiu ? Promise.race([saiu, programaCaiu]) : programaCaiu, true);
       switch (d.tipo) {
         case 'falhou':
           return falha('interno', 'a janela de confirmação não abriu');
@@ -365,6 +368,7 @@ export function criarFundo(amb: AmbienteDoFundo): Fundo {
           embargoDaConfirmacao.registrarRecusa(origem);
           return falha('cancelado', 'a janela de confirmação foi fechada');
         case 'decisao':
+          janelaMantida = d.fluxo;
           break;
       }
       const decisao = lerDecisao(d.valor);
@@ -379,6 +383,7 @@ export function criarFundo(amb: AmbienteDoFundo): Fundo {
       return await ateAPaginaSair(p.pedir('assinar', origem, janela.exigePin && decisao.pin ? { ...dados, pin: decisao.pin } : dados, resta(limite)), saiu, PAGINA_SAIU);
     } finally {
       p.fechar();
+      if (janelaMantida !== undefined) amb.janelas.encerrar(janelaMantida);
       assinando = false;
     }
   }

@@ -290,6 +290,28 @@ describe('assinar', () => {
     expect(m.programa.portas[0]?.desligada).toBe(true);
   });
 
+  it('a confirmação fica aberta até o programa responder, e é encerrada no fim, também na recusa e no cancelamento', async () => {
+    // Sucesso: pedida como mantida aberta, encerrada só depois da resposta do programa.
+    const m = montar({ permitidas: [ORIGEM] });
+    const { fluxo: r } = await ateAJanela(m);
+    expect(m.janelas.abertas[0]?.manterAberta).toBe(true);
+    m.janelas.responder('confirmar.html', { tipo: 'decisao', valor: { assinar: true, pin: '123456' } });
+    expect(await r).toMatchObject({ ok: true });
+    expect(m.janelas.encerradas).toEqual(['mantida-confirmar.html']);
+    // O programa recusa depois do clique (PIN errado): a janela também se encerra.
+    const comErro = montar({ permitidas: [ORIGEM], responder: (p) => (p.op === 'assinar' ? erro(p, 'pin-incorreto') : programaPadrao(p)) });
+    const { fluxo: r2 } = await ateAJanela(comErro);
+    comErro.janelas.responder('confirmar.html', { tipo: 'decisao', valor: { assinar: true, pin: '000000' } });
+    expect(await r2).toMatchObject({ ok: false, erro: { codigo: 'pin-incorreto' } });
+    expect(comErro.janelas.encerradas).toEqual(['mantida-confirmar.html']);
+    // "Cancelar" também é decisão: a janela se encerra sem o programa assinar.
+    const cancelou = montar({ permitidas: [ORIGEM] });
+    const { fluxo: r3 } = await ateAJanela(cancelou);
+    cancelou.janelas.responder('confirmar.html', { tipo: 'decisao', valor: { assinar: false } });
+    expect(await r3).toMatchObject({ ok: false, erro: { codigo: 'cancelado' } });
+    expect(cancelou.janelas.encerradas).toEqual(['mantida-confirmar.html']);
+  });
+
   it('dispositivo sem PIN na janela (leitora com teclado): o PIN que vier não vai ao programa', async () => {
     const m = montar({
       permitidas: [ORIGEM],

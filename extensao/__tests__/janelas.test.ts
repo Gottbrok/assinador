@@ -68,6 +68,40 @@ describe('janelas de decisão', () => {
     expect(j.dadosDaJanela(fluxo, aberta.abaId)).toEqual({ estado: 'ausente' });
   });
 
+  it('mantida aberta (a confirmação): a decisão não fecha a janela, traz o fluxo, e só `encerrar` a fecha, uma vez', async () => {
+    const c = controleFalso();
+    const j = criarJanelas(c.controle, url, novoId, new RelogioManual());
+    const espera = j.esperar('confirmar.html', 420, 560, {}, 180_000, undefined, true);
+    await drenar();
+    const aberta = c.abertas[0];
+    if (!aberta) throw new Error('não abriu');
+    const fluxo = new URL(aberta.url).searchParams.get('fluxo') ?? '';
+    expect(j.decidir(fluxo, aberta.abaId, { assinar: true })).toBe(true);
+    expect(await espera).toEqual({ tipo: 'decisao', valor: { assinar: true }, fluxo });
+    // A janela segue aberta enquanto o programa assina: é dela que o diálogo de PIN do Windows nasce filho.
+    expect(c.fechadas).toEqual([]);
+    j.encerrar(fluxo);
+    expect(c.fechadas).toEqual([aberta.janelaId]);
+    j.encerrar(fluxo);
+    j.encerrar('fluxo-que-nao-existe');
+    expect(c.fechadas).toEqual([aberta.janelaId]);
+  });
+
+  it('mantida aberta e fechada pela pessoa: `encerrar` depois não tenta fechar de novo', async () => {
+    const c = controleFalso();
+    const j = criarJanelas(c.controle, url, novoId, new RelogioManual());
+    const espera = j.esperar('confirmar.html', 420, 560, {}, 180_000, undefined, true);
+    await drenar();
+    const aberta = c.abertas[0];
+    if (!aberta) throw new Error('não abriu');
+    const fluxo = new URL(aberta.url).searchParams.get('fluxo') ?? '';
+    j.decidir(fluxo, aberta.abaId, { assinar: true });
+    await espera;
+    c.fecharPelaPessoa(aberta.janelaId);
+    j.encerrar(fluxo);
+    expect(c.fechadas).toEqual([]);
+  });
+
   it('enquanto o navegador abre a janela, os dados são `aguarde`', async () => {
     const c = controleFalso();
     c.atrasarAbertura();

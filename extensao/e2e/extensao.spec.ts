@@ -123,6 +123,9 @@ test('assinar com o PIN devolve a assinatura, e ela confere com o certificado', 
   await janela.locator('#assinar').click();
   const r = (await resultado) as Resposta;
   expect(r?.ok, JSON.stringify(r)).toBe(true);
+  // A confirmação fica aberta enquanto o programa assina (o diálogo de PIN do Windows nasce filho dela) e
+  // fecha quando a resposta chega: nunca fica para trás.
+  await expect.poll(() => janela.isClosed()).toBe(true);
   const assinatura = dadosDe<{ assinatura: string }>(r).assinatura;
   const conferencia = await pagina.evaluate(
     ([der, d, a]) => (window as unknown as { assinador: { conferir(der: string, d: string, a: string): Promise<unknown> } }).assinador.conferir(der as string, d as string, a as string),

@@ -13,6 +13,8 @@
   "rotuloCertificado": { "message": "Certificado" },
   "rotuloPin": { "message": "PIN de la tarjeta o del token" },
   "pinNoLeitor": { "message": "El PIN lo pedirá el lector o el programa de la tarjeta, después de su confirmación." },
+  "assinandoPinNoPrograma": { "message": "Firmando. Escriba el PIN en el lector o en la ventana del programa de la tarjeta." },
+  "assinandoNoCartao": { "message": "Firmando en la tarjeta. Espere un momento." },
   "botaoCancelar": { "message": "Cancelar" },
   "botaoAssinar": { "message": "Firmar" },
   "botaoConfirmar": { "message": "Confirmar" },

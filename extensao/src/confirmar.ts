@@ -7,6 +7,10 @@
  * dispositivo o exige; sem ele (leitora com teclado, diálogo do fabricante) a janela avisa onde
  * digitar. Enter no campo do PIN assina, Esc cancela, e fechar a janela é cancelar. Os botões
  * obedecem à trava de `janela.ts` (visível, com foco, 600 ms).
+ *
+ * Depois de "Assinar", a janela FICA aberta até o programa responder (o fundo a fecha), dizendo que
+ * está assinando e, quando o PIN é do programa do cartão, onde digitá-lo: no Windows, é desta janela
+ * que o diálogo de PIN do driver nasce filho, e é isso que o põe na frente (`janelas.ts`).
  */
 
 import { navegador } from './api';
@@ -141,7 +145,16 @@ async function iniciar(api: typeof chrome): Promise<void> {
       el('conteudo').hidden = true;
       estado.textContent = t('janelaExpirou');
       estado.hidden = false;
+      return;
     }
+    if (!valor.assinar) return;
+    // A espera pela resposta do programa: a pessoa sabe que a janela não travou, e onde está o PIN.
+    el('formulario').hidden = true;
+    el('aviso-pin').hidden = true;
+    const assinando = el<HTMLParagraphElement>('assinando');
+    // Com o PIN digitado aqui, só que está assinando; com o PIN da leitora ou do programa do cartão, onde digitá-lo.
+    assinando.textContent = t(dados.exigePin ? 'assinandoNoCartao' : 'assinandoPinNoPrograma');
+    assinando.hidden = false;
   };
 
   el<HTMLFormElement>('formulario').addEventListener('submit', (evento) => {
