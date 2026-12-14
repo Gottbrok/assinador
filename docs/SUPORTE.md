@@ -144,6 +144,21 @@ não é RSA` e `ilegível` ficam só no diagnóstico, e a página nem os mostra.
 | `chave que não é RSA` | O Assinador só assina com RSA na versão 1. | Não há contorno hoje. |
 | `ilegível` | O programa não conseguiu ler o certificado. | Mandar o diagnóstico à engenharia. |
 
+## O repositório no Linux (apt e dnf)
+
+O pacote de produção se inscreve no repositório `https://pacotes.ushield.app` (`/etc/apt/sources.list.d/assinador-ushield.sources`
+no Ubuntu e no Debian, `/etc/yum.repos.d/assinador-ushield.repo` no Fedora e no Red Hat), e as versões novas chegam pela
+atualização do sistema. O que a pessoa pode ver:
+
+| O que aparece | O que é | O que fazer |
+|---|---|---|
+| `NO_PUBKEY` ou "The following signatures couldn't be verified" no `apt update` | Falta a chave do repositório em `/usr/share/keyrings/assinador-ushield.gpg`, ou ela foi apagada. | Rodar de novo o primeiro comando da tela de instalação (o que baixa a chave). |
+| `EXPKEYSIG` ou "The following signatures were invalid" | A chave das releases venceu na máquina. A renovação chega numa versão do pacote; quem ficou sem atualizar a recebe pelo primeiro comando da tela. | O primeiro comando da tela de instalação, depois `sudo apt update`. Para a engenharia: a vigia do `nativo.yml` devia ter avisado 90 dias antes. |
+| "Hash Sum mismatch" logo depois de uma versão nova | O cache do endereço ainda servia índices da publicação anterior. O repositório já pede os índices pela soma, e isto deve ser raro. | Esperar 10 minutos e rodar `sudo apt update` de novo. Se persistir, a engenharia. |
+| "Importing GPG key 0x..." no `dnf` | O dnf pede para importar a chave na primeira instalação. | Conferir que a impressão mostrada termina em `C8DA4A3A` (a impressão inteira está na tela de instalação) e aceitar. |
+| "O download é executado sem isolamento e como root ... Permissão negada" | Nota do apt ao instalar um `.deb` baixado para a pasta pessoal. Não é erro. | Nada; pelo repositório a nota não aparece. |
+
+
 ## Temas que voltam
 
 ### O programa do fabricante (middleware)
