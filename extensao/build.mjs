@@ -72,7 +72,7 @@ for (const alvo of ['chrome', 'firefox']) {
   mkdirSync(resolve(saida, 'icones'));
   for (const i of ICONES) {
     const origem = resolve(aqui, 'icones', i);
-    if (!existsSync(origem)) throw new Error(`ícone ausente: ${origem} (gere com scripts/gerar-icones-provisorios.mjs)`);
+    if (!existsSync(origem)) throw new Error(`ícone ausente: ${origem} (os PNGs da marca moram em icones/; as fontes, em docs/lojas/fonte/)`);
     cpSync(origem, resolve(saida, 'icones', i));
   }
   const m = manifesto({ alvo, versao, dev, ...(alvo === 'chrome' && dev ? { chaveDev } : {}) });

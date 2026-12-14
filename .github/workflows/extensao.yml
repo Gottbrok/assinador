@@ -50,10 +50,8 @@ jobs:
       - name: Testes de unidade
         run: npm test
 
-      - name: Ícones em dia com o gerador
-        run: |
-          node scripts/gerar-icones-provisorios.mjs
-          git diff --exit-code -- icones
+      - name: Ícones definitivos no tamanho que o manifesto declara
+        run: node scripts/conferir-icones.mjs
 
       - name: Pacotes da loja reproduzíveis
         run: |

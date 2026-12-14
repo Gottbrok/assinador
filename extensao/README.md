@@ -20,7 +20,7 @@ O que ela faz, pedido a pedido, e os prazos estão em [`../protocolo/PROTOCOLO.m
 | `src/permissoes.ts` | A lista de endereços permitidos, em `storage.local`, uma chave por endereço |
 | `src/confirmar.ts`, `src/permitir.ts`, `src/opcoes.ts` e `paginas/` | As três páginas da extensão |
 | `_locales/pt_BR` e `_locales/es` | Todo texto visível (o teste de paridade exige as mesmas chaves e marcadores) |
-| `icones/` | Ícones PROVISÓRIOS, de `scripts/gerar-icones-provisorios.mjs`; a marca vem com o nome definitivo |
+| `icones/` | Ícones DEFINITIVOS (o escudo do uShield, D2), desenhados das fontes em `docs/lojas/fonte/`; `scripts/conferir-icones.mjs` confere tamanho e formato |
 | `e2e/` | O teste no navegador e a página de teste (JavaScript puro, que fala o protocolo à mão) |
 
 ## Compilar e testar
