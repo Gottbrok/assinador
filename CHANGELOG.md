@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+## 1.1.0 (2026-12-14)
+
 - A confirmação da assinatura fica ABERTA depois de "Assinar", até o programa responder, dizendo que está assinando
   e, quando o PIN é da leitora ou do programa do cartão, onde digitá-lo; o fundo a fecha no fim, em qualquer desfecho
   (`janelas.esperar(..., manterAberta)` e `janelas.encerrar`). No Windows, o diálogo de PIN do driver nasce filho da
