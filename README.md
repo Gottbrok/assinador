@@ -73,6 +73,39 @@ São pacotes de DESENVOLVIMENTO: o programa com a tag `dev` e os manifestos com 
 extensão. Os de produção (`empacotar.sh <X.Y.Z> dist producao`) só saem pela release, e só depois de
 os IDs das lojas existirem: antes disso, o gerador de manifestos recusa.
 
+## Repositório APT e DNF
+
+Em produção, o Linux instala e atualiza pelo repositório `https://pacotes.ushield.app` (F7d do plano),
+assinado pela mesma chave das releases. O pacote de produção se inscreve nele (o `.sources` do apt com
+`Signed-By` próprio, o `.repo` do dnf com `gpgcheck` e `repo_gpgcheck`); o de desenvolvimento não.
+
+```sh
+# Ubuntu e Debian
+curl -fsSL https://pacotes.ushield.app/assinador-ushield.gpg | sudo tee /usr/share/keyrings/assinador-ushield.gpg > /dev/null
+curl -fsSL https://pacotes.ushield.app/assinador-ushield.sources | sudo tee /etc/apt/sources.list.d/assinador-ushield.sources > /dev/null
+sudo apt update && sudo apt install confidata-assinador
+
+# Fedora e Red Hat (o dnf mostra a impressão da chave na primeira vez: confira)
+sudo curl -fsSL -o /etc/yum.repos.d/assinador-ushield.repo https://pacotes.ushield.app/assinador-ushield.repo
+sudo dnf install confidata-assinador
+```
+
+O site se remonta a cada release publicada, pelo workflow `repositorio`, das três últimas releases,
+conferidas como quem baixa confere (`instaladores/linux/repositorio/`):
+
+```sh
+instaladores/linux/repositorio/baixar-releases.sh entrada 3          # baixa e confere (gh)
+instaladores/linux/repositorio/montar-apt.sh entrada/debs site       # pool, Packages, Release
+instaladores/linux/repositorio/montar-dnf.sh entrada/rpms site       # só .rpm assinado (createrepo_c)
+instaladores/linux/repositorio/assinar-indices.sh site               # InRelease, Release.gpg, repomd.xml.asc
+instaladores/linux/repositorio/testar-repositorio.sh site 1.1.0 [anterior.deb]   # Ubuntu, Debian, Fedora, Rocky
+```
+
+O `.rpm` é assinado por dentro no job `publicar` do release (`assinar-rpm.sh`), antes das somas. Os
+scripts que assinam passam pela mesma guarda das somas (`instaladores/chave-das-releases.sh`). A
+subchave das releases vence em 2028-12-13: o `nativo.yml` reprova a 90 dias do vencimento
+(`instaladores/validade-da-chave.sh`), e a renovação está no cabeçalho desse script.
+
 ## Release
 
 Uma tag `vX.Y.Z` (sem zero à esquerda) num commit que foi ponta da `main` roda o

@@ -1,0 +1,162 @@
+name: repositorio
+# O repositório APT e DNF do Assinador em https://pacotes.ushield.app (F7d do plano). Dispara quando o
+# Cairo publica uma release (o clique em "Publish release": rascunho nunca entra) e por
+# `workflow_dispatch`, que roda escolhendo a TAG da release como ref ("Use workflow from"), porque o
+# ambiente `release` só aceita tags `v*.*.*`.
+#
+# Sem estado: a cada publicação o site se remonta inteiro das três últimas releases publicadas,
+# conferidas como quem baixa confere (`baixar-releases.sh`); os índices são assinados pela subchave das
+# releases no ambiente `release`, que espera a aprovação do Cairo; o site assinado é instalado e
+# atualizado em Ubuntu, Debian, Fedora e Rocky ANTES de ir ao ar; e, no ar, os índices públicos são
+# conferidos de novo pela internet, com a chave pinada.
+#
+# Ações do Cairo antes da primeira execução: o Pages ligado com a fonte "GitHub Actions" e o domínio
+# `pacotes.ushield.app`; o `CNAME pacotes` para `gottbrok.github.io` na zona `ushield.app` SEM o proxy
+# da Cloudflare; e, no ambiente `github-pages`, as tags `v*.*.*` liberadas.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repositorio
+  cancel-in-progress: false
+
+jobs:
+  montar:
+    runs-on: ubuntu-24.04
+    # Os segredos da chave das releases moram só neste ambiente, que pede a aprovação do Cairo.
+    environment: release
+    outputs:
+      versao: ${{ steps.releases.outputs.versao }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Ferramentas do repositório
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils createrepo-c rpm gnupg
+
+      - name: A subchave das releases não vence nos próximos 30 dias
+        run: instaladores/validade-da-chave.sh 30
+
+      - name: As três últimas releases publicadas, conferidas como quem baixa confere
+        id: releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          instaladores/linux/repositorio/baixar-releases.sh entrada 3
+          echo "versao=$(cat entrada/versao)" >> "$GITHUB_OUTPUT"
+
+      - name: Repositórios APT e DNF
+        run: |
+          instaladores/linux/repositorio/montar-apt.sh entrada/debs site
+          instaladores/linux/repositorio/montar-dnf.sh entrada/rpms site
+
+      - name: Índices assinados e conferidos contra a chave pinada
+        env:
+          ASSINADOR_GPG_CHAVE: ${{ secrets.ASSINADOR_GPG_CHAVE }}
+          ASSINADOR_GPG_SENHA: ${{ secrets.ASSINADOR_GPG_SENHA }}
+        run: instaladores/linux/repositorio/assinar-indices.sh site
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: repositorio-site
+          path: site
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: repositorio-anterior
+          path: entrada/anterior.deb
+          if-no-files-found: ignore
+
+  testar:
+    needs: montar
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: repositorio-site
+          path: site
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        continue-on-error: true
+        with:
+          name: repositorio-anterior
+          path: anterior
+
+      - name: Instalar e atualizar pelo repositório em Ubuntu, Debian, Fedora e Rocky
+        env:
+          VERSAO: ${{ needs.montar.outputs.versao }}
+        run: |
+          if [ -f anterior/anterior.deb ]; then
+            instaladores/linux/repositorio/testar-repositorio.sh site "$VERSAO" anterior/anterior.deb
+          else
+            instaladores/linux/repositorio/testar-repositorio.sh site "$VERSAO"
+          fi
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  publicar:
+    needs: testar
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.implantacao.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: implantacao
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  conferir:
+    needs: [montar, publicar]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Pela internet, como a máquina de quem instala: o InRelease e o repomd.xml.asc do endereço
+      # público conferem com a chave pinada, e o índice tem a versão publicada.
+      - name: O repositório no ar confere com a chave pinada
+        env:
+          VERSAO: ${{ needs.montar.outputs.versao }}
+        run: |
+          set -euo pipefail
+          base=https://pacotes.ushield.app
+          chaveiro="$(mktemp -d)"
+          gpg --homedir "$chaveiro" --batch --quiet --import protocolo/chave-gpg-das-releases.asc
+          impressao="$(cat protocolo/chave-gpg-das-releases.impressao)"
+          for tentativa in $(seq 1 20); do
+            if curl -fsSL "$base/apt/dists/stable/InRelease" -o InRelease \
+              && curl -fsSL "$base/apt/dists/stable/main/binary-amd64/Packages" -o Packages \
+              && grep -qx "Version: $VERSAO" Packages; then
+              break
+            fi
+            echo "o site ainda não mostra a $VERSAO (tentativa $tentativa)"
+            sleep 15
+          done
+          grep -qx "Version: $VERSAO" Packages || { echo "o repositório no ar não tem a $VERSAO" >&2; exit 1; }
+          gpg --homedir "$chaveiro" --batch --status-file estado --verify InRelease
+          [ "$(awk '/VALIDSIG/ { print $NF }' estado)" = "$impressao" ] || { echo "o InRelease no ar não é da chave pinada" >&2; exit 1; }
+          if curl -fsSL "$base/dnf/x86_64/repodata/repomd.xml" -o repomd.xml 2>/dev/null; then
+            curl -fsSL "$base/dnf/x86_64/repodata/repomd.xml.asc" -o repomd.xml.asc
+            gpg --homedir "$chaveiro" --batch --status-file estado-dnf --verify repomd.xml.asc repomd.xml
+            [ "$(awk '/VALIDSIG/ { print $NF }' estado-dnf)" = "$impressao" ] || { echo "o repomd.xml no ar não é da chave pinada" >&2; exit 1; }
+          fi
+          echo "repositório no ar conferido: $VERSAO"

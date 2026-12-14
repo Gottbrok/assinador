@@ -62,6 +62,17 @@ VERSAO_DO_PROGRAMA="${VERSAO%%[~-]*}"
 (cd "$RAIZ/nativo" && CGO_ENABLED=1 go build -trimpath -tags "$TAGS" -ldflags "-X main.versao=$VERSAO_DO_PROGRAMA" -o "$TRABALHO/assinador" ./cmd/assinador)
 (cd "$RAIZ/nativo" && go run -tags "$TAGS" ./cmd/manifestos -saida "$TRABALHO/manifestos" -programa /usr/lib/confidata-assinador/assinador)
 cp "$RAIZ/instaladores/linux/pos-remocao.sh" "$TRABALHO/pos-remocao.sh"
+cp "$RAIZ/instaladores/linux/nfpm.yaml" "$TRABALHO/nfpm.yaml"
+
+# O pacote de PRODUÇÃO se inscreve no repositório APT e DNF (F7d): leva o `.sources`, o `.repo` e a
+# chave pública das releases em binário, para o `Signed-By` do apt (o dnf a baixa do repositório), e o nfpm ganha as
+# linhas do repositório ao fim do `contents`. A chave sai de `protocolo/`, a mesma que confere as somas.
+if [ "$MODO" = producao ]; then
+  mkdir -p "$TRABALHO/repositorio"
+  cp "$RAIZ/instaladores/linux/repositorio/assinador-ushield.sources" "$RAIZ/instaladores/linux/repositorio/assinador-ushield.repo" "$TRABALHO/repositorio/"
+  gpg --batch --dearmor < "$RAIZ/protocolo/chave-gpg-das-releases.asc" > "$TRABALHO/repositorio/assinador-ushield.gpg"
+  cat "$RAIZ/instaladores/linux/repositorio/nfpm-repositorio.yaml" >> "$TRABALHO/nfpm.yaml"
+fi
 
 # O pacote declara a glibc 2.34 (nfpm.yaml). Binário que passe a exigir mais instalaria e
 # quebraria ao abrir num sistema mais antigo: aqui, reprova.
@@ -74,8 +85,8 @@ fi
 
 export NFPM_ARQUITETURA="$ARQUITETURA" NFPM_VERSAO="$VERSAO"
 # De dentro da pasta de trabalho: os `src` do nfpm.yaml são relativos a ela.
-(cd "$TRABALHO" && go run "$NFPM" package --config "$RAIZ/instaladores/linux/nfpm.yaml" --packager deb --target "$SAIDA/$PREFIXO-linux-$ARQUITETURA.deb")
+(cd "$TRABALHO" && go run "$NFPM" package --config "$TRABALHO/nfpm.yaml" --packager deb --target "$SAIDA/$PREFIXO-linux-$ARQUITETURA.deb")
 if [ "$ARQUITETURA" = amd64 ]; then
-  (cd "$TRABALHO" && go run "$NFPM" package --config "$RAIZ/instaladores/linux/nfpm.yaml" --packager rpm --target "$SAIDA/$PREFIXO-linux-x86_64.rpm")
+  (cd "$TRABALHO" && go run "$NFPM" package --config "$TRABALHO/nfpm.yaml" --packager rpm --target "$SAIDA/$PREFIXO-linux-x86_64.rpm")
 fi
 ls -l "$SAIDA"

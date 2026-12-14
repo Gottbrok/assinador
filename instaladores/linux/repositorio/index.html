@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repositório do Assinador uShield</title>
+<style>body{font-family:system-ui,sans-serif;max-width:46rem;margin:3rem auto;padding:0 1rem;line-height:1.55;color:#262626}code,pre{background:#f5f5f5;border-radius:4px}pre{padding:.75rem;overflow-x:auto}</style>
+</head>
+<body>
+<h1>Repositório do Assinador uShield</h1>
+<p>Pacotes do Assinador uShield para Linux, assinados pela chave das releases. A impressão digital dela é <code>EF5BF63B3B99C741D2BB93FE76185E10C8DA4A3A</code>.</p>
+<h2>Ubuntu e Debian</h2>
+<pre>curl -fsSL https://pacotes.ushield.app/assinador-ushield.gpg | sudo tee /usr/share/keyrings/assinador-ushield.gpg &gt; /dev/null
+curl -fsSL https://pacotes.ushield.app/assinador-ushield.sources | sudo tee /etc/apt/sources.list.d/assinador-ushield.sources &gt; /dev/null
+sudo apt update &amp;&amp; sudo apt install confidata-assinador</pre>
+<h2>Fedora e Red Hat</h2>
+<p>Na primeira instalação, o dnf mostra a impressão digital da chave e pede para importá-la: confira com a de cima.</p>
+<pre>sudo curl -fsSL -o /etc/yum.repos.d/assinador-ushield.repo https://pacotes.ushield.app/assinador-ushield.repo
+sudo dnf install confidata-assinador</pre>
+<p>Depois disso, as versões novas chegam pela atualização do sistema. O código e as releases estão em <a href="https://github.com/Gottbrok/assinador">github.com/Gottbrok/assinador</a>; a página do Assinador é <a href="https://ushield.app/componente">ushield.app/componente</a>.</p>
+</body>
+</html>

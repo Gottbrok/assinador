@@ -54,6 +54,15 @@ else
 fi
 chmod 644 "$MANIFESTOS"/*.json
 
+# O que o pacote de produção instala do repositório APT e DNF (F7d), como o empacotar.sh o escreve,
+# para o roteiro comparar byte a byte. O de desenvolvimento não leva nada disso.
+REPOSITORIO="$(mktemp -d)"
+trap 'rm -rf "$MANIFESTOS" "$REPOSITORIO"' EXIT
+chmod 755 "$REPOSITORIO"
+cp "$RAIZ/instaladores/linux/repositorio/assinador-ushield.sources" "$RAIZ/instaladores/linux/repositorio/assinador-ushield.repo" "$REPOSITORIO/"
+gpg --batch --dearmor < "$RAIZ/protocolo/chave-gpg-das-releases.asc" > "$REPOSITORIO/assinador-ushield.gpg"
+chmod 644 "$REPOSITORIO"/*
+
 # O mesmo roteiro nos dois sistemas. Argumentos: o pacote, o tipo (deb ou rpm), o modo e a versão
 # esperada (vazia no modo de desenvolvimento). Os manifestos esperados estão em /m.
 read -r -d '' ROTEIRO <<'FIM' || true
@@ -107,7 +116,26 @@ for m in "${firefox[@]}"; do
   igual "$m/native-messaging-hosts/br.com.confidata.assinador.json" /m/firefox.json
 done
 "$programa" diagnostico >/dev/null
-if [ "$tipo" = deb ]; then dpkg -r confidata-assinador >/dev/null; else rpm -e confidata-assinador; fi
+# O repositório: no de produção, os arquivos do pacote são os do repositório; no de desenvolvimento,
+# nenhum deles existe.
+if [ "$tipo" = deb ]; then
+  repositorio=(/etc/apt/sources.list.d/assinador-ushield.sources:/r/assinador-ushield.sources /usr/share/keyrings/assinador-ushield.gpg:/r/assinador-ushield.gpg)
+else
+  repositorio=(/etc/yum.repos.d/assinador-ushield.repo:/r/assinador-ushield.repo)
+fi
+for par in "${repositorio[@]}"; do
+  instalado="${par%%:*}" esperado="${par#*:}"
+  if [ "$modo" = producao ]; then
+    if [ ! -f "$instalado" ] || [ "$(sha256sum < "$instalado")" != "$(sha256sum < "$esperado")" ]; then
+      echo "o pacote de produção não instalou $instalado como o repositório o escreve" >&2
+      exit 1
+    fi
+  elif [ -e "$instalado" ]; then
+    echo "o pacote de desenvolvimento instalou $instalado: só o de produção se inscreve no repositório" >&2
+    exit 1
+  fi
+done
+if [ "$tipo" = deb ]; then dpkg --purge confidata-assinador >/dev/null; else rpm -e confidata-assinador; fi
 foto > /tmp/depois
 # comm (do coreutils, presente nas imagens mínimas): a 1a coluna é o que sumiu, a 2a o que sobrou.
 diferenca="$(comm -3 /tmp/antes /tmp/depois)"
@@ -124,13 +152,13 @@ for deb in "$PASTA"/*.deb; do
   [ -e "$deb" ] || continue
   achou=1
   echo "== $(basename "$deb") no Ubuntu 24.04"
-  docker run --rm -v "$PASTA:/p:ro" -v "$MANIFESTOS:/m:ro" ubuntu:24.04 bash -c "$ROTEIRO" _ "/p/$(basename "$deb")" deb "$MODO" "$VERSAO"
+  docker run --rm -v "$PASTA:/p:ro" -v "$MANIFESTOS:/m:ro" -v "$REPOSITORIO:/r:ro" ubuntu:24.04 bash -c "$ROTEIRO" _ "/p/$(basename "$deb")" deb "$MODO" "$VERSAO"
 done
 for rpm in "$PASTA"/*.rpm; do
   [ -e "$rpm" ] || continue
   achou=1
   echo "== $(basename "$rpm") no Fedora 43"
-  docker run --rm -v "$PASTA:/p:ro" -v "$MANIFESTOS:/m:ro" fedora:43 bash -c "$ROTEIRO" _ "/p/$(basename "$rpm")" rpm "$MODO" "$VERSAO"
+  docker run --rm -v "$PASTA:/p:ro" -v "$MANIFESTOS:/m:ro" -v "$REPOSITORIO:/r:ro" fedora:43 bash -c "$ROTEIRO" _ "/p/$(basename "$rpm")" rpm "$MODO" "$VERSAO"
 done
 if [ "$achou" = 0 ]; then
   echo "nenhum pacote em $PASTA" >&2

@@ -1,0 +1,23 @@
+  # O repositório APT e DNF (F7d do plano): só no pacote de PRODUÇÃO, que o `empacotar.sh` monta
+  # acrescentando estas linhas ao fim do `contents` do nfpm.yaml. O pacote de desenvolvimento não se
+  # inscreve, senão o `apt upgrade` trocaria o build de desenvolvimento pelo de produção.
+  # Os arquivos de configuração são do administrador (conffile no deb, %config(noreplace) no rpm):
+  # quem os edita mantém a edição. A chave do apt não é: a renovação da validade chega pela atualização
+  # (o dnf a baixa do repositório, pelo `gpgkey` do `.repo`).
+  - src: ./repositorio/assinador-ushield.sources
+    dst: /etc/apt/sources.list.d/assinador-ushield.sources
+    type: config|noreplace
+    packager: deb
+    file_info:
+      mode: 0644
+  - src: ./repositorio/assinador-ushield.gpg
+    dst: /usr/share/keyrings/assinador-ushield.gpg
+    packager: deb
+    file_info:
+      mode: 0644
+  - src: ./repositorio/assinador-ushield.repo
+    dst: /etc/yum.repos.d/assinador-ushield.repo
+    type: config|noreplace
+    packager: rpm
+    file_info:
+      mode: 0644

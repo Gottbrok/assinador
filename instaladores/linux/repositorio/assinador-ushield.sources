@@ -1,0 +1,7 @@
+# Repositório do Assinador uShield (https://pacotes.ushield.app), instalado pelo pacote
+# confidata-assinador. A chave vale só para este repositório (Signed-By), nunca para o sistema.
+Types: deb
+URIs: https://pacotes.ushield.app/apt
+Suites: stable
+Components: main
+Signed-By: /usr/share/keyrings/assinador-ushield.gpg

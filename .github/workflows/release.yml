@@ -235,6 +235,17 @@ jobs:
             exit 1
           fi
 
+      # O `.rpm` assinado por dentro ANTES das somas (F7d do plano): o repositório DNF pede
+      # `gpgcheck=1`, e o arquivo da release, as somas e o repositório falam do mesmo pacote.
+      - name: O .rpm assinado por dentro, conferido como quem instala confere
+        env:
+          ASSINADOR_GPG_CHAVE: ${{ secrets.ASSINADOR_GPG_CHAVE }}
+          ASSINADOR_GPG_SENHA: ${{ secrets.ASSINADOR_GPG_SENHA }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm
+          instaladores/linux/repositorio/assinar-rpm.sh dist/assinador-linux-x86_64.rpm
+
       - name: Somas e assinatura, conferidas como quem baixa confere
         env:
           ASSINADOR_GPG_CHAVE: ${{ secrets.ASSINADOR_GPG_CHAVE }}

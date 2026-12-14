@@ -2,6 +2,15 @@
 
 ## Não publicado
 
+- F7d: o repositório APT e DNF em `https://pacotes.ushield.app`. O pacote de produção se inscreve nele
+  (`/etc/apt/sources.list.d/assinador-ushield.sources` com `Signed-By: /usr/share/keyrings/assinador-ushield.gpg`;
+  `/etc/yum.repos.d/assinador-ushield.repo` com `gpgcheck=1` e `repo_gpgcheck=1`), como conffile e
+  `%config(noreplace)`; o de desenvolvimento não. O `.rpm` sai assinado por dentro (EdDSA, conferido no Rocky 9).
+  Workflow `repositorio` (ao publicar a release): baixa e confere as três últimas releases, monta e assina os
+  índices, instala e atualiza em Ubuntu 24.04, Debian 12, Fedora 43 e Rocky 9 antes de publicar no Pages, e
+  confere o site no ar. A guarda da chave saiu do `somas-e-assinatura.sh` para `chave-das-releases.sh`, usada
+  também pelos índices e pelo `.rpm`. Vigia da validade da subchave no `nativo.yml` (90 dias). O teste dos
+  pacotes remove com `--purge`, para levar os arquivos de configuração.
 - PQ-F7 do plano de criptografia pós-quântica do Confidata: o bilhete HÍBRIDO. `bilhetePq` (JWS ML-DSA-65 sobre a
   mesma carga, teto de 8 KiB) opcional em `conferir` e `assinar`; a conferência do par (`bilhete.ConferirPar`:
   cada JWS presente na sua ordem, depois as etapas `par` e `modo`) com o modo POR EMISSOR do release

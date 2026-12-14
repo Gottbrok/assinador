@@ -53,6 +53,11 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l nativo ferramentas)"
 
+      # O apt recusa índice assinado por chave vencida, e o repositório APT pararia de atualizar a
+      # máquina de todo mundo (F7d do plano): 90 dias antes, o portão para e manda renovar.
+      - name: A subchave das releases não vence nos próximos 90 dias
+        run: instaladores/validade-da-chave.sh 90
+
       - name: go vet (release e dev)
         working-directory: nativo
         run: |
