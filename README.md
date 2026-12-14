@@ -97,6 +97,7 @@ conferidas como quem baixa confere (`instaladores/linux/repositorio/`):
 instaladores/linux/repositorio/baixar-releases.sh entrada 3          # baixa e confere (gh)
 instaladores/linux/repositorio/montar-apt.sh entrada/debs site       # pool, Packages, Release
 instaladores/linux/repositorio/montar-dnf.sh entrada/rpms site       # só .rpm assinado (createrepo_c)
+instaladores/linux/repositorio/herdar-do-site-no-ar.sh site           # índices que o cache ainda cita
 instaladores/linux/repositorio/assinar-indices.sh site               # InRelease, Release.gpg, repomd.xml.asc
 instaladores/linux/repositorio/testar-repositorio.sh site 1.1.0 [anterior.deb]   # Ubuntu, Debian, Fedora, Rocky
 ```

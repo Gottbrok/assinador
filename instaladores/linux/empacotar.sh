@@ -71,6 +71,11 @@ if [ "$MODO" = producao ]; then
   mkdir -p "$TRABALHO/repositorio"
   cp "$RAIZ/instaladores/linux/repositorio/assinador-ushield.sources" "$RAIZ/instaladores/linux/repositorio/assinador-ushield.repo" "$TRABALHO/repositorio/"
   gpg --batch --dearmor < "$RAIZ/protocolo/chave-gpg-das-releases.asc" > "$TRABALHO/repositorio/assinador-ushield.gpg"
+  # As linhas entram no fim do arquivo, então o `contents` tem de ser a última chave do nfpm.yaml.
+  if [ "$(grep -E '^[a-z_]+:' "$TRABALHO/nfpm.yaml" | tail -1)" != "contents:" ]; then
+    echo "o contents tem de ser a última chave do nfpm.yaml: as linhas do repositório entram no fim dele" >&2
+    exit 1
+  fi
   cat "$RAIZ/instaladores/linux/repositorio/nfpm-repositorio.yaml" >> "$TRABALHO/nfpm.yaml"
 fi
 

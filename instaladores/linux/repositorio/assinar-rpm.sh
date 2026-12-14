@@ -20,8 +20,8 @@ RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 source "$RAIZ/instaladores/chave-das-releases.sh"
 command -v rpmsign >/dev/null || falhar "falta o rpmsign (no Ubuntu, sudo apt-get install rpm)"
 
-umask 077
-printf '%s' "$ASSINADOR_GPG_SENHA" > "$ASSINAR/senha"
+# O umask só para o arquivo da senha: o rpmsign reescreve o pacote, e com 077 o .rpm sairia 0600.
+(umask 077 && printf '%s' "$ASSINADOR_GPG_SENHA" > "$ASSINAR/senha")
 BANCO="$(mktemp -d)"
 rpm --dbpath "$BANCO" --import "$PUBLICA"
 for pacote in "$@"; do

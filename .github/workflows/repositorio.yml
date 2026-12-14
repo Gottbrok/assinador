@@ -59,6 +59,11 @@ jobs:
           instaladores/linux/repositorio/montar-apt.sh entrada/debs site
           instaladores/linux/repositorio/montar-dnf.sh entrada/rpms site
 
+      # O cache do Pages (10 minutos) pode servir o InRelease ou o repomd.xml da publicação anterior:
+      # os índices que eles citam pela soma continuam no ar (achado da auditoria da F7d).
+      - name: Os índices que o site no ar cita, herdados e conferidos pela soma
+        run: instaladores/linux/repositorio/herdar-do-site-no-ar.sh site
+
       - name: Índices assinados e conferidos contra a chave pinada
         env:
           ASSINADOR_GPG_CHAVE: ${{ secrets.ASSINADOR_GPG_CHAVE }}

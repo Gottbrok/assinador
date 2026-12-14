@@ -42,13 +42,17 @@ cd "$APT"
 for arquitetura in "${ARQUITETURAS[@]}"; do
   indice="dists/stable/main/binary-$arquitetura"
   mkdir -p "$indice"
-  apt-ftparchive --arch "$arquitetura" packages pool > "$indice/Packages"
+  apt-ftparchive -o APT::FTPArchive::DoByHash=true --arch "$arquitetura" packages pool > "$indice/Packages"
   gzip -9n < "$indice/Packages" > "$indice/Packages.gz"
 done
 # O Release se escreve fora da pasta que ele descreve e entra depois (o apt-ftparchive lista os arquivos
-# que encontra).
+# que encontra). Com `DoByHash`, cada índice ganha a cópia imutável em `by-hash/SHA256/<soma>` e o
+# Release diz `Acquire-By-Hash: yes`: o apt pede o índice pela soma que o InRelease assinou, e o cache do
+# Pages (10 minutos) não serve mais um Packages de outra publicação ("Hash Sum mismatch"). O
+# `herdar-do-site-no-ar.sh` mantém no ar as cópias que os InRelease ainda em cache citam.
 release="$(mktemp)"
 apt-ftparchive \
+  -o APT::FTPArchive::DoByHash=true \
   -o APT::FTPArchive::Release::Origin="Assinador uShield" \
   -o APT::FTPArchive::Release::Label="Assinador uShield" \
   -o APT::FTPArchive::Release::Suite=stable \
