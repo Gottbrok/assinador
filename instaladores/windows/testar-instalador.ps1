@@ -1,5 +1,5 @@
 <#
-Prova um MSI de DESENVOLVIMENTO do Assinador no Windows (F6b), sem cartão: o par do
+Prova um MSI do Assinador no Windows (F6b), de desenvolvimento ou de produção, sem cartão: o par do
 `instaladores/linux/testar-pacotes.sh`. Confere a estrutura do pacote; fotografa as chaves de native
 messaging dos navegadores e as pastas; (com -MsiAnterior) instala a versão anterior e prova a
 ATUALIZAÇÃO por cima dela; confere o produto instalado, o programa, os manifestos e as chaves; resolve o
@@ -13,7 +13,12 @@ exigido" do resumo do pacote, o ALLUSERS vazio, todo valor de registro em HKCU e
 máquina. Instalar numa conta sem administrador é do teste manual: o executor do CI é administrador. O
 por máquina precisa de administrador (grava em Program Files e HKLM).
 
-  .\instaladores\windows\testar-instalador.ps1 -Msi dist\assinador-dev-windows-amd64-usuario.msi -Escopo usuario -VersaoDoPrograma 1.0.0 -MsiAnterior anterior\assinador-dev-windows-amd64-usuario.msi -VersaoAnteriorDoPrograma 0.0.1
+  .\instaladores\windows\testar-instalador.ps1 -Msi dist\assinador-dev-windows-amd64-usuario.msi -Escopo usuario -VersaoDoPrograma 1.0.0 -Manifestos esperados -MsiAnterior anterior\assinador-dev-windows-amd64-usuario.msi -VersaoAnteriorDoPrograma 0.0.1 -ManifestosAnteriores esperados
+
+`-Manifestos` é a pasta com o `chromium.json` e o `firefox.json` que o `cmd/manifestos -relativo` escreve
+no MESMO build do MSI (com a tag `dev` no de desenvolvimento, sem ela no de produção): os instalados têm
+de ser eles, byte a byte, e a origem do `ola` é a primeira do `chromium.json`. `-ManifestosAnteriores`
+é a do MSI anterior (o de produção é testado por cima do de desenvolvimento 0.0.1, F6b-ii).
 
 `-VersaoDoPrograma` é a que o programa instalado informa (a `-VersaoDoPrograma` do `empacotar.ps1`); a
 versão do PRODUTO instalado é conferida contra a do próprio MSI. Os logs do msiexec vão para
@@ -27,22 +32,26 @@ param(
   [Parameter(Mandatory)][string]$Msi,
   [Parameter(Mandatory)][ValidateSet('usuario', 'maquina')][string]$Escopo,
   [Parameter(Mandatory)][string]$VersaoDoPrograma,
+  [Parameter(Mandatory)][string]$Manifestos,
   [string]$MsiAnterior,
   [string]$VersaoAnteriorDoPrograma,
+  [string]$ManifestosAnteriores,
   [string]$PastaDeLogs
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-if ([bool]$MsiAnterior -ne [bool]$VersaoAnteriorDoPrograma) { throw 'Informe -MsiAnterior e -VersaoAnteriorDoPrograma juntos.' }
-$Raiz = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
+if ([bool]$MsiAnterior -ne [bool]$VersaoAnteriorDoPrograma -or [bool]$MsiAnterior -ne [bool]$ManifestosAnteriores) {
+  throw 'Informe -MsiAnterior, -VersaoAnteriorDoPrograma e -ManifestosAnteriores juntos.'
+}
+$Manifestos = (Resolve-Path -LiteralPath $Manifestos).Path
+if ($ManifestosAnteriores) { $ManifestosAnteriores = (Resolve-Path -LiteralPath $ManifestosAnteriores).Path }
 $Msi = (Resolve-Path -LiteralPath $Msi).Path
 if ($MsiAnterior) { $MsiAnterior = (Resolve-Path -LiteralPath $MsiAnterior).Path }
 if (-not $PastaDeLogs) { $PastaDeLogs = Join-Path ([System.IO.Path]::GetTempPath()) 'assinador-msiexec' }
 New-Item -ItemType Directory -Force -Path $PastaDeLogs | Out-Null
 $PastaDeLogs = (Resolve-Path -LiteralPath $PastaDeLogs).Path
 $Nome ='br.com.confidata.assinador'
-$IdDev = (Get-Content -LiteralPath (Join-Path $Raiz 'protocolo\extensao-dev.json') -Raw | ConvertFrom-Json).idChrome
 if ($Escopo -eq 'usuario') {
   $Pasta = Join-Path $env:LOCALAPPDATA 'Programs\Assinador uShield'
   $Colmeia = 'HKCU:'
@@ -188,9 +197,9 @@ function Ler-Bytes([System.IO.Stream]$fluxo, [int]$n) {
 # Conversa com o programa como o Chrome conversa no Windows: lançado com a origem da extensão e o
 # `--parent-window` (zero, o do contexto de fundo), um quadro de 4 bytes (o tamanho, na ordem da
 # máquina) mais o JSON na entrada, e o mesmo na saída. O `ola` responde a qualquer origem.
-function Conversar-Ola([string]$programa) {
+function Conversar-Ola([string]$programa, [string]$origem) {
   $inicio = [System.Diagnostics.ProcessStartInfo]::new($programa)
-  $inicio.ArgumentList.Add("chrome-extension://$IdDev/")
+  $inicio.ArgumentList.Add($origem)
   $inicio.ArgumentList.Add('--parent-window=0')
   $inicio.UseShellExecute = $false
   $inicio.RedirectStandardInput = $true
@@ -223,7 +232,7 @@ function Conversar-Ola([string]$programa) {
   }
 }
 
-function Conferir-Instalado([string]$msiInstalado, [string]$versaoDoPrograma) {
+function Conferir-Instalado([string]$msiInstalado, [string]$versaoDoPrograma, [string]$pastaDosManifestos) {
   # O produto: um só com o UpgradeCode, na versão do MSI que acabou de instalar (a atualização não deixou
   # a anterior ao lado).
   $codigos = Produtos-Relacionados $UpgradeCode
@@ -244,17 +253,21 @@ function Conferir-Instalado([string]$msiInstalado, [string]$versaoDoPrograma) {
     $manifesto = Get-Content -LiteralPath $apontado -Raw | ConvertFrom-Json
     if ($manifesto.name -ne $Nome -or $manifesto.type -ne 'stdio') { Falhar "manifesto $apontado fora da forma" }
     if ($manifesto.path -ne 'assinador.exe') { Falhar "o manifesto $apontado aponta '$($manifesto.path)', e não o programa pelo nome" }
-    if ($Folhas[$folha] -eq 'firefox.json') {
-      if (@($manifesto.allowed_extensions) -notcontains 'assinador@confidata.com.br') { Falhar 'o manifesto do Firefox não traz a extensão' }
-    } elseif (@($manifesto.allowed_origins) -notcontains "chrome-extension://$IdDev/") {
-      Falhar "o manifesto $apontado não traz a extensão de desenvolvimento"
+    # Byte a byte o que o gerador escreve no mesmo build (regra 13: manifesto nunca à mão), como o
+    # testar-pacotes.sh do Linux: os IDs de extensão (de desenvolvimento ou das lojas) vêm daí.
+    $doGerador = Join-Path $pastaDosManifestos $Folhas[$folha]
+    if ((Get-FileHash -LiteralPath $apontado -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $doGerador -Algorithm SHA256).Hash) {
+      Falhar "o manifesto $apontado não é, byte a byte, o $doGerador que o gerador escreve"
     }
   }
   # O programa como o Chrome o acha: o `path` do manifesto, na pasta do manifesto.
   $programa = Join-Path (Split-Path -Parent $manifestoDoChrome) (Get-Content -LiteralPath $manifestoDoChrome -Raw | ConvertFrom-Json).path
   $informada = (& $programa versao | Out-String).Trim()
   if ($LASTEXITCODE -ne 0 -or $informada -ne $versaoDoPrograma) { Falhar "o programa instalado informa '$informada', e não $versaoDoPrograma" }
-  $ola = Conversar-Ola $programa
+  # A origem de uma extensão que ESTE programa aceita: a primeira do manifesto do gerador.
+  $origem = @((Get-Content -LiteralPath (Join-Path $pastaDosManifestos 'chromium.json') -Raw | ConvertFrom-Json).allowed_origins)[0]
+  if (-not $origem) { Falhar "o chromium.json de $pastaDosManifestos não traz origem nenhuma" }
+  $ola = Conversar-Ola $programa $origem
   if (-not $ola.ok -or $ola.id -ne 'msi-ola' -or $ola.dados.versao -ne $versaoDoPrograma) { Falhar "o olá do programa instalado veio fora do esperado: $($ola | ConvertTo-Json -Compress -Depth 5)" }
   Write-Output "instalado: produto $versaoDoProduto; $programa informa $informada e responde ao olá (plataforma $($ola.dados.plataforma))"
 }
@@ -297,10 +310,10 @@ $PastaMae = Split-Path -Parent $Pasta
 $estadoDaPastaMae = Estado-DaPasta $PastaMae
 if ($MsiAnterior) {
   Chamar-Msiexec @('/i', "`"$MsiAnterior`"") 'anterior'
-  Conferir-Instalado $MsiAnterior $VersaoAnteriorDoPrograma
+  Conferir-Instalado $MsiAnterior $VersaoAnteriorDoPrograma $ManifestosAnteriores
 }
 Chamar-Msiexec @('/i', "`"$Msi`"") 'instalar'
-Conferir-Instalado $Msi $VersaoDoPrograma
+Conferir-Instalado $Msi $VersaoDoPrograma $Manifestos
 
 # --- Desinstalar e conferir que nada ficou -----------------------------------------------------------
 Chamar-Msiexec @('/x', "`"$Msi`"") 'desinstalar'

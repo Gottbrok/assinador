@@ -72,7 +72,26 @@ leitora nem cartão; executor administrador)**
     outra conta do mesmo computador encontram o programa.
 - [ ] **F6b-ii, com o certificado de assinatura de código:** Authenticode com carimbo do tempo no
       `.exe` e no `.msi`, no CI; `signtool verify /pa` aceita os dois; o SmartScreen no primeiro
-      download do MSI assinado, com captura.
+      download do MSI assinado, com captura. O CI está pronto e desligado (2026-12-14): os jobs
+      `windows-*` do `release.yml`, o `assinar.sh` e o `conferir-assinatura.ps1`. Para ligar, nesta ordem:
+  1. Comprar na SSL.com o **OV Code Signing** com **eSigner Cloud Signing**, plano anual **Tier 1**
+     (240 assinaturas por ano; cada release gasta seis: dois `.exe` e quatro MSI), em nome de KNOW
+     FOREVER TECNOLOGIA LTDA, e passar pela validação (a ligação de confirmação vai a um telefone
+     listado da empresa).
+  2. Emitido o certificado, inscrevê-lo no eSigner escolhendo o **aplicativo de OTP** como segundo
+     fator: a SSL.com mostra o QR e o segredo em texto. O segredo em texto é o `ESIGNER_TOTP`; guarde-o
+     também no aplicativo de OTP do celular. O ID da credencial aparece na página do pedido (eSigner
+     Credential ID).
+  3. No GitHub, em Settings, Environments, `release`, os quatro segredos: `ESIGNER_USUARIO` (o
+     usuário da conta da SSL.com), `ESIGNER_SENHA`, `ESIGNER_CREDENCIAL` e `ESIGNER_TOTP`. 🚫 Nunca
+     entre os segredos do repositório.
+  4. Em Settings, Secrets and variables, Actions, Variables, a variável `ASSINADOR_WINDOWS` com o valor
+     `sim`.
+  5. A próxima tag de release monta e assina os quatro MSI. O Cairo aprova TRÊS vezes o ambiente
+     `release`: a assinatura dos programas, a dos MSI e o `publicar`.
+  6. No Windows: o MSI baixado da release mostra "Editor verificado: KNOW FOREVER TECNOLOGIA LTDA" na
+     janela do UAC (o por máquina) e nas propriedades do arquivo, aba Assinaturas Digitais; captura do
+     SmartScreen no primeiro download.
 - [ ] **Na publicação:** as chaves de extensão externa (`Software\Google\Chrome\Extensions\<id>` com
       o `update_url` da loja) fazem o Chrome e o Edge oferecerem a extensão depois do MSI? Precisa do
       ID da loja. E o MSI de produção por máquina não substitui um por usuário de desenvolvimento que

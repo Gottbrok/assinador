@@ -33,6 +33,18 @@
   <?ifndef Escopo ?>
     <?error Informe -d Escopo=usuario ou -d Escopo=maquina ?>
   <?endif?>
+  <?ifndef Modo ?>
+    <?error Informe -d Modo=desenvolvimento ou -d Modo=producao ?>
+  <?endif?>
+
+  <!-- O nome em "Aplicativos": o de desenvolvimento se distingue do publicado (F6b-ii). -->
+  <?if $(var.Modo) = "producao" ?>
+    <?define NomeDoProduto = "Assinador uShield" ?>
+  <?elseif $(var.Modo) = "desenvolvimento" ?>
+    <?define NomeDoProduto = "Assinador uShield (desenvolvimento)" ?>
+  <?else?>
+    <?error Modo é desenvolvimento ou producao ?>
+  <?endif?>
 
   <?if $(var.Escopo) = "usuario" ?>
     <?define UpgradeCode = "{2122398D-0245-4473-B3DF-5A36586FD934}" ?>
@@ -46,7 +58,7 @@
     <?error Escopo é usuario ou maquina ?>
   <?endif?>
 
-  <Package Name="Assinador uShield (desenvolvimento)"
+  <Package Name="$(var.NomeDoProduto)"
            Manufacturer="Confidata"
            Version="$(var.Versao)"
            UpgradeCode="$(var.UpgradeCode)"
@@ -56,7 +68,7 @@
            Scope="$(var.EscopoDoPacote)">
 
     <SummaryInformation Codepage="1252"
-                        Description="Assinador uShield (desenvolvimento)"
+                        Description="$(var.NomeDoProduto)"
                         Keywords="Instalador"
                         Comments="Instala o programa que assina com o certificado digital do cartão ou do token, e o registra nos navegadores." />
 

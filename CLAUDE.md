@@ -112,11 +112,17 @@ programa acessam, ela muda junto com o `extensao/PRIVACIDADE.md` daqui.
     de produção): cada manifesto instalado é, byte a byte, o que o gerador escreve, e a remoção não
     pode deixar arquivo nem pasta. A release só sai de tag `vX.Y.Z` sem zero à esquerda, num commit
     que foi PONTA da `main`, com chave de bilhete de produção e a extensão na versão da tag; 🚫
-    afrouxar um desses portões para a release sair. Os MSI de `instaladores/windows` são, por ora, só
-    de DESENVOLVIMENTO (o de produção, assinado, entra no `release.yml` com a F6b-ii); mudou o MSI, o
+    afrouxar um desses portões para a release sair. Os MSI de `instaladores/windows` saem em dois
+    modos: o de DESENVOLVIMENTO (o `nativo.yml`, sem assinatura) e o de PRODUÇÃO (`empacotar.ps1
+    -Modo producao`, só pelo `release.yml` e só com a variável `ASSINADOR_WINDOWS=sim`, F6b-ii), que
+    recebe o `.exe` JÁ assinado e é assinado depois. Quem assina é `instaladores/windows/assinar.sh`
+    (o CodeSignTool da SSL.com pinado por soma, com os segredos `ESIGNER_*` SÓ no ambiente `release`),
+    em job que não roda ferramenta de build; quem confere é `conferir-assinatura.ps1` (válida, com
+    carimbo do tempo, o editor `O=KNOW FOREVER TECNOLOGIA LTDA`, o `signtool verify /pa`). 🚫 Segredo
+    do eSigner entre os do repositório, e 🚫 assinar em job que compila. Mudou o MSI, o
     `instaladores/windows/testar-instalador.ps1` roda no CI (os dois escopos, as duas arquiteturas,
-    a atualização por cima da versão anterior): a remoção não pode deixar arquivo, pasta nem chave de
-    registro. No MSI, os manifestos apontam o programa pelo NOME (`cmd/manifestos -relativo`, na
+    a atualização por cima da versão anterior, os manifestos instalados byte a byte contra os do
+    gerador): a remoção não pode deixar arquivo, pasta nem chave de registro. No MSI, os manifestos apontam o programa pelo NOME (`cmd/manifestos -relativo`, na
     mesma pasta), porque a pasta por usuário só existe na hora da instalação e o MSI não reescreve
     JSON. O MSI tem DUAS versões, como o Linux: a do pacote (`-VersaoDoMsi`, abaixo da primeira
     publicação, para o de produção atualizar o de desenvolvimento) e a que o programa informa

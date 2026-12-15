@@ -294,19 +294,25 @@ jobs:
           .\instaladores\windows\empacotar.ps1 -VersaoDoMsi $env:VERSAO_DO_MSI -VersaoDoPrograma $env:VERSAO_DO_PROGRAMA -Saida dist -Arquitetura $env:ARQUITETURA
           .\instaladores\windows\empacotar.ps1 -VersaoDoMsi 0.0.1 -VersaoDoPrograma 0.0.1 -Saida anterior -Arquitetura $env:ARQUITETURA
 
+      # Os manifestos que o gerador escreve neste build: o teste confere os instalados contra eles, byte a
+      # byte, e tira deles a origem do `ola` (a mesma conferência do MSI de produção, no release.yml).
+      - name: Os manifestos de desenvolvimento que o gerador escreve
+        working-directory: nativo
+        run: go run -tags dev ./cmd/manifestos -saida ../esperados -programa assinador.exe -relativo
+
       # O executor é administrador: o "sem elevação" do MSI por usuário é provado pela ESTRUTURA do
       # pacote, e a instalação numa conta comum é do teste manual.
       - name: O MSI por usuário (estrutura sem elevação), atualiza, conversa como o navegador e sai sem deixar nada
         shell: pwsh
         env:
           ARQUITETURA: ${{ matrix.arquitetura }}
-        run: .\instaladores\windows\testar-instalador.ps1 -Msi "dist\assinador-dev-windows-$env:ARQUITETURA-usuario.msi" -Escopo usuario -VersaoDoPrograma $env:VERSAO_DO_PROGRAMA -MsiAnterior "anterior\assinador-dev-windows-$env:ARQUITETURA-usuario.msi" -VersaoAnteriorDoPrograma 0.0.1 -PastaDeLogs logs-msi
+        run: .\instaladores\windows\testar-instalador.ps1 -Msi "dist\assinador-dev-windows-$env:ARQUITETURA-usuario.msi" -Escopo usuario -VersaoDoPrograma $env:VERSAO_DO_PROGRAMA -Manifestos esperados -MsiAnterior "anterior\assinador-dev-windows-$env:ARQUITETURA-usuario.msi" -VersaoAnteriorDoPrograma 0.0.1 -ManifestosAnteriores esperados -PastaDeLogs logs-msi
 
       - name: O MSI por máquina (GPO e Intune), o mesmo roteiro em Program Files e HKLM
         shell: pwsh
         env:
           ARQUITETURA: ${{ matrix.arquitetura }}
-        run: .\instaladores\windows\testar-instalador.ps1 -Msi "dist\assinador-dev-windows-$env:ARQUITETURA-maquina.msi" -Escopo maquina -VersaoDoPrograma $env:VERSAO_DO_PROGRAMA -MsiAnterior "anterior\assinador-dev-windows-$env:ARQUITETURA-maquina.msi" -VersaoAnteriorDoPrograma 0.0.1 -PastaDeLogs logs-msi
+        run: .\instaladores\windows\testar-instalador.ps1 -Msi "dist\assinador-dev-windows-$env:ARQUITETURA-maquina.msi" -Escopo maquina -VersaoDoPrograma $env:VERSAO_DO_PROGRAMA -Manifestos esperados -MsiAnterior "anterior\assinador-dev-windows-$env:ARQUITETURA-maquina.msi" -VersaoAnteriorDoPrograma 0.0.1 -ManifestosAnteriores esperados -PastaDeLogs logs-msi
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

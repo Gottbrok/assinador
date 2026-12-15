@@ -3,7 +3,17 @@ name: release
 # A release do Assinador (F7a, §3.10 do plano). Uma tag `vX.Y.Z` num commit da `main` monta os pacotes
 # Linux de PRODUÇÃO e os zips das extensões para as lojas, escreve o `SHA256SUMS`, assina-o com a chave
 # GPG das releases e cria a release como RASCUNHO: publicar é do Cairo, na página da release, depois de
-# conferir (regra do CLAUDE.md). O MSI do Windows entra quando a F6b fechar.
+# conferir (regra do CLAUDE.md). Os MSI do Windows (F6b-ii) entram com a variável do repositório
+# `ASSINADOR_WINDOWS` igual a `sim`, que só se liga com o certificado de assinatura de código no eSigner da
+# SSL.com: sem ela, a release sai só com o Linux e as extensões.
+#
+# A cadeia do Windows separa quem monta de quem assina, para nenhum job com segredo rodar ferramenta de
+# build: `windows-programa` (testes e o .exe de produção, nos executores Windows x64 e arm64),
+# `windows-assinar-programa` (assina os .exe, no ambiente `release`), `windows-msi` (confere a assinatura
+# do .exe, monta os MSI com ele e os instala por cima do MSI de desenvolvimento), `windows-assinar-msi`
+# (assina os MSI, no ambiente `release`) e `windows-conferir` (o `signtool verify /pa` e o editor em cada
+# MSI). Só o que passa pelo último vira artefato da release. Os dois jobs que assinam pedem a aprovação
+# do Cairo, como o `publicar`.
 #
 # Antes de montar qualquer coisa, o job `versao` confere que a tag é `vX.Y.Z`, que o commit dela foi
 # ponta da `main`, que o programa leva chave de bilhete de produção e que a extensão está na versão da
@@ -31,6 +41,11 @@ permissions:
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
+
+env:
+  # A razão social do certificado de assinatura de código (o `O=` do signatário), a que a janela do UAC e
+  # o SmartScreen mostram: o `conferir-assinatura.ps1` recusa arquivo assinado por qualquer outra.
+  EDITOR_DO_WINDOWS: KNOW FOREVER TECNOLOGIA LTDA
 
 jobs:
   versao:
@@ -188,8 +203,253 @@ jobs:
           path: extensao/pacotes/*.zip
           if-no-files-found: error
 
+  # O programa de produção do Windows, testado de novo sobre o commit da tag nas duas arquiteturas.
+  windows-programa:
+    needs: versao
+    if: vars.ASSINADOR_WINDOWS == 'sim'
+    strategy:
+      matrix:
+        include:
+          - executor: windows-latest
+            arquitetura: amd64
+          - executor: windows-11-arm
+            arquitetura: arm64
+    runs-on: ${{ matrix.executor }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: nativo/go.mod
+          cache: false
+
+      - name: Testes do programa de release, com os certificados de teste obrigatórios
+        working-directory: nativo
+        env:
+          ASSINADOR_EXIGE_WINDOWS: "1"
+        run: go test ./...
+
+      - name: O programa de produção (sem a tag dev, com a versão da tag)
+        working-directory: nativo
+        env:
+          VERSAO: ${{ needs.versao.outputs.versao }}
+          ARQUITETURA: ${{ matrix.arquitetura }}
+          CGO_ENABLED: "0"
+        run: go build -trimpath -ldflags "-X main.versao=$VERSAO" -o "../programa/$ARQUITETURA/assinador.exe" ./cmd/assinador
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-programa-${{ matrix.arquitetura }}
+          path: programa/
+          if-no-files-found: error
+
+  # Os dois .exe assinados pelo eSigner. Os segredos moram só no ambiente `release`.
+  windows-assinar-programa:
+    needs: windows-programa
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: windows-programa-*
+          path: programa
+          merge-multiple: true
+
+      - name: osslsigncode
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends osslsigncode
+
+      - name: Os programas assinados pelo eSigner
+        env:
+          ESIGNER_USUARIO: ${{ secrets.ESIGNER_USUARIO }}
+          ESIGNER_SENHA: ${{ secrets.ESIGNER_SENHA }}
+          ESIGNER_CREDENCIAL: ${{ secrets.ESIGNER_CREDENCIAL }}
+          ESIGNER_TOTP: ${{ secrets.ESIGNER_TOTP }}
+        run: instaladores/windows/assinar.sh programa/amd64/assinador.exe programa/arm64/assinador.exe
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-programa-assinado
+          path: programa/
+          if-no-files-found: error
+
+  # Os MSI de produção, montados com o programa assinado e provados por cima do de desenvolvimento.
+  windows-msi:
+    needs: [versao, windows-assinar-programa]
+    strategy:
+      matrix:
+        include:
+          - executor: windows-latest
+            arquitetura: amd64
+          - executor: windows-11-arm
+            arquitetura: arm64
+    runs-on: ${{ matrix.executor }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSAO: ${{ needs.versao.outputs.versao }}
+      ARQUITETURA: ${{ matrix.arquitetura }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: nativo/go.mod
+          cache: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: windows-programa-assinado
+          path: programa
+
+      # Os dois .exe, no executor x64: o Get-AuthenticodeSignature lê qualquer arquitetura, e o SDK com o
+      # signtool é certo nele.
+      - name: Os programas chegaram assinados pela Confidata, com carimbo do tempo
+        if: matrix.arquitetura == 'amd64'
+        shell: pwsh
+        run: .\instaladores\windows\conferir-assinatura.ps1 -Editor $env:EDITOR_DO_WINDOWS -Arquivo programa\amd64\assinador.exe, programa\arm64\assinador.exe
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: WiX 5.0.2
+        shell: pwsh
+        env:
+          DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+          DOTNET_NOLOGO: "1"
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          if ($LASTEXITCODE -ne 0) { throw "o dotnet tool install saiu com $LASTEXITCODE" }
+          $ferramentas = Join-Path $env:USERPROFILE '.dotnet\tools'
+          $versao = (& (Join-Path $ferramentas 'wix.exe') --version | Out-String).Trim()
+          if ($versao -notlike '5.0.2*') { throw "o wix instalado é o $versao, e não o 5.0.2" }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $ferramentas
+
+      # O de desenvolvimento 0.0.1 é o "anterior": prova que o de produção o atualiza (o mesmo UpgradeCode).
+      - name: Os MSI de produção, e o de desenvolvimento 0.0.1 que eles atualizam
+        shell: pwsh
+        run: |
+          .\instaladores\windows\empacotar.ps1 -Modo producao -Programa "programa\$env:ARQUITETURA" -VersaoDoMsi $env:VERSAO -VersaoDoPrograma $env:VERSAO -Saida dist -Arquitetura $env:ARQUITETURA
+          .\instaladores\windows\empacotar.ps1 -VersaoDoMsi 0.0.1 -VersaoDoPrograma 0.0.1 -Saida anterior -Arquitetura $env:ARQUITETURA
+
+      - name: Os manifestos que o gerador escreve (os das lojas e os de desenvolvimento)
+        working-directory: nativo
+        run: |
+          go run ./cmd/manifestos -saida ../esperados -programa assinador.exe -relativo
+          go run -tags dev ./cmd/manifestos -saida ../esperados-dev -programa assinador.exe -relativo
+
+      - name: O MSI por usuário de produção atualiza o de desenvolvimento, conversa e sai sem deixar nada
+        shell: pwsh
+        run: .\instaladores\windows\testar-instalador.ps1 -Msi "dist\assinador-windows-$env:ARQUITETURA-usuario.msi" -Escopo usuario -VersaoDoPrograma $env:VERSAO -Manifestos esperados -MsiAnterior "anterior\assinador-dev-windows-$env:ARQUITETURA-usuario.msi" -VersaoAnteriorDoPrograma 0.0.1 -ManifestosAnteriores esperados-dev -PastaDeLogs logs-msi
+
+      - name: O MSI por máquina de produção, o mesmo roteiro em Program Files e HKLM
+        shell: pwsh
+        run: .\instaladores\windows\testar-instalador.ps1 -Msi "dist\assinador-windows-$env:ARQUITETURA-maquina.msi" -Escopo maquina -VersaoDoPrograma $env:VERSAO -Manifestos esperados -MsiAnterior "anterior\assinador-dev-windows-$env:ARQUITETURA-maquina.msi" -VersaoAnteriorDoPrograma 0.0.1 -ManifestosAnteriores esperados-dev -PastaDeLogs logs-msi
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-msi-${{ matrix.arquitetura }}
+          path: dist/*.msi
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: failure()
+        with:
+          name: msi-com-falha-release-${{ matrix.arquitetura }}
+          path: |
+            dist/*.msi
+            anterior/*.msi
+            logs-msi/
+          if-no-files-found: ignore
+
+  # Os quatro MSI assinados pelo eSigner.
+  windows-assinar-msi:
+    needs: windows-msi
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: windows-msi-*
+          path: msi
+          merge-multiple: true
+
+      - name: osslsigncode
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends osslsigncode
+
+      - name: Os MSI assinados pelo eSigner
+        env:
+          ESIGNER_USUARIO: ${{ secrets.ESIGNER_USUARIO }}
+          ESIGNER_SENHA: ${{ secrets.ESIGNER_SENHA }}
+          ESIGNER_CREDENCIAL: ${{ secrets.ESIGNER_CREDENCIAL }}
+          ESIGNER_TOTP: ${{ secrets.ESIGNER_TOTP }}
+        run: instaladores/windows/assinar.sh msi/*.msi
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-msi-assinado
+          path: msi/*.msi
+          if-no-files-found: error
+
+  # Como o Windows confere quem baixa: só o que passa aqui vira artefato da release.
+  windows-conferir:
+    needs: windows-assinar-msi
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: windows-msi-assinado
+          path: dist
+
+      - name: Os quatro MSI, assinados pela Confidata, com carimbo do tempo
+        shell: pwsh
+        run: |
+          $esperados = 'assinador-windows-amd64-maquina.msi', 'assinador-windows-amd64-usuario.msi', 'assinador-windows-arm64-maquina.msi', 'assinador-windows-arm64-usuario.msi'
+          $achados = @(Get-ChildItem -LiteralPath dist -File | ForEach-Object Name | Sort-Object)
+          if (($achados -join ',') -ne ($esperados -join ',')) { throw "os MSI não são os quatro esperados: $($achados -join ', ')" }
+          .\instaladores\windows\conferir-assinatura.ps1 -Editor $env:EDITOR_DO_WINDOWS -Arquivo ($esperados | ForEach-Object { Join-Path dist $_ })
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-windows
+          path: dist/*.msi
+          if-no-files-found: error
+
   publicar:
-    needs: [versao, linux, extensoes]
+    needs: [versao, linux, extensoes, windows-conferir]
+    # O Windows é opcional pela variável: desligada, a cadeia dele é pulada e a release sai sem ele; ligada,
+    # nada sai sem os quatro MSI conferidos.
+    if: >-
+      !cancelled()
+      && needs.versao.result == 'success'
+      && needs.linux.result == 'success'
+      && needs.extensoes.result == 'success'
+      && (needs.windows-conferir.result == 'success'
+          || (vars.ASSINADOR_WINDOWS != 'sim' && needs.windows-conferir.result == 'skipped'))
     runs-on: ubuntu-24.04
     # Os segredos da chave das releases moram só neste ambiente, que pede a aprovação do Cairo.
     environment: release
@@ -207,15 +467,27 @@ jobs:
           merge-multiple: true
 
       # Os nomes estáveis da §3.10, e só eles: um pacote de desenvolvimento, um zip a mais ou um que
-      # falte não viram release.
-      - name: Os arquivos são exatamente os cinco da release
+      # falte não viram release. Com o Windows ligado, os quatro MSI também.
+      - name: Os arquivos são exatamente os da release
+        env:
+          ASSINADOR_WINDOWS: ${{ vars.ASSINADOR_WINDOWS }}
         run: |
-          esperados="$(printf '%s\n' \
-            assinador-extensao-chrome.zip \
-            assinador-extensao-firefox.zip \
-            assinador-linux-amd64.deb \
-            assinador-linux-arm64.deb \
-            assinador-linux-x86_64.rpm)"
+          lista=(
+            assinador-extensao-chrome.zip
+            assinador-extensao-firefox.zip
+            assinador-linux-amd64.deb
+            assinador-linux-arm64.deb
+            assinador-linux-x86_64.rpm
+          )
+          if [ "$ASSINADOR_WINDOWS" = sim ]; then
+            lista+=(
+              assinador-windows-amd64-maquina.msi
+              assinador-windows-amd64-usuario.msi
+              assinador-windows-arm64-maquina.msi
+              assinador-windows-arm64-usuario.msi
+            )
+          fi
+          esperados="$(printf '%s\n' "${lista[@]}" | LC_ALL=C sort)"
           achados="$(find dist -mindepth 1 -printf '%P\n' | LC_ALL=C sort)"
           if [ "$achados" != "$esperados" ]; then
             echo "os arquivos da release não são os esperados:" >&2
