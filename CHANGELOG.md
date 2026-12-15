@@ -2,6 +2,10 @@
 
 ## Não publicado
 
+- O `.sources` do repositório APT declara `Architectures: amd64 arm64`, as que o repositório publica. Numa máquina
+  com multiarch (i386 ligado), o `apt update` avisava a cada execução que o índice i386 não existe (o teste do
+  Cairo pelo repositório, 2026-12-14). O arquivo é conffile: quem não o alterou recebe o novo na atualização.
+
 ## 1.1.0 (2026-12-14)
 
 - A confirmação da assinatura fica ABERTA depois de "Assinar", até o programa responder, dizendo que está assinando

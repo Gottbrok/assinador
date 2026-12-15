@@ -1,7 +1,11 @@
 # Repositório do Assinador uShield (https://pacotes.ushield.app), instalado pelo pacote
 # confidata-assinador. A chave vale só para este repositório (Signed-By), nunca para o sistema.
+# Architectures: o repositório publica só amd64 e arm64 (montar-apt.sh). Sem a linha, numa máquina com
+# multiarch (i386 ligado, comum por causa do Steam e do Wine) o apt pede o índice i386 e avisa que ele
+# não existe a cada `apt update`.
 Types: deb
 URIs: https://pacotes.ushield.app/apt
 Suites: stable
 Components: main
+Architectures: amd64 arm64
 Signed-By: /usr/share/keyrings/assinador-ushield.gpg
