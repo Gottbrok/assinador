@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+## 1.2.0 (2026-12-20)
+
 - O release passa a conferir a Confidata em `hibrido`: o bilhete dela só vale com o par, o `bilhete` ES256 e o
   `bilhetePq` ML-DSA-65 sobre a mesma carga (critério 2 do plano de criptografia pós-quântica do Confidata). O
   servidor da Confidata emite os dois em produção desde 2026-12-14 (`CRIPTO_MODO_BILHETE_DO_ASSINADOR` em
