@@ -2,6 +2,12 @@
 
 ## Não publicado
 
+- As janelas de confirmação e de permissão crescem até o conteúdo caber, depois de desenhá-lo (`caberNoConteudo`
+  em `janela.ts`, pela API de janelas, sem permissão nova no manifesto; o teto é a altura útil da tela, e falha da
+  API deixa a janela rolável como antes). A janela abre com uma altura fixa que inclui a barra de título, e a barra
+  e a escala da fonte mudam por sistema: no Ubuntu, a confirmação abria com o botão "Assinar" abaixo da dobra (o
+  teste do Cairo com o cartão A3, 2026-12-20).
+
 ## 1.2.0 (2026-12-20)
 
 - O release passa a conferir a Confidata em `hibrido`: o bilhete dela só vale com o par, o `bilhete` ES256 e o

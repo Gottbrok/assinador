@@ -15,7 +15,7 @@
 
 import { navegador } from './api';
 import { aplicarTextos, dataParaLer, idiomaDoNavegador, tradutorDoNavegador, type Traduzir } from './i18n';
-import { ambienteDoDocumento, dormirDeVerdade, enviarDecisao, ignorarTeclaRepetida, lerFluxo, pedirDados, travarAteVer, type Enviar } from './janela';
+import { ambienteDoDocumento, caberNoConteudo, dormirDeVerdade, enviarDecisao, ignorarTeclaRepetida, janelasDe, lerFluxo, medidasDoDocumento, pedirDados, travarAteVer, type Enviar } from './janela';
 
 /** O que a janela recebe do fundo (`DadosDaConfirmacao` em `fundo.ts`), conferido de novo aqui. */
 export interface Confirmacao {
@@ -118,6 +118,7 @@ async function iniciar(api: typeof chrome): Promise<void> {
   el('pin-no-leitor').hidden = dados.exigePin;
   estado.hidden = true;
   el('conteudo').hidden = false;
+  void caberNoConteudo(janelasDe(api), () => medidasDoDocumento(document, window));
   ignorarTeclaRepetida(document);
   // O foco nunca nasce em "Assinar": com o PIN na janela, vai ao campo; sem ele (leitora com
   // teclado), vai a "Cancelar", e assinar exige um gesto da pessoa depois da trava.

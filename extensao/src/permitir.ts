@@ -6,7 +6,7 @@
 
 import { navegador } from './api';
 import { aplicarTextos, idiomaDoNavegador, tradutorDoNavegador } from './i18n';
-import { ambienteDoDocumento, dormirDeVerdade, enviarDecisao, ignorarTeclaRepetida, lerFluxo, pedirDados, travarAteVer, type Enviar } from './janela';
+import { ambienteDoDocumento, caberNoConteudo, dormirDeVerdade, enviarDecisao, ignorarTeclaRepetida, janelasDe, lerFluxo, medidasDoDocumento, pedirDados, travarAteVer, type Enviar } from './janela';
 
 /** O host que a janela mostra, ou `null` se os dados não têm forma. */
 export function lerHost(valor: unknown): string | null {
@@ -37,6 +37,7 @@ async function iniciar(api: typeof chrome): Promise<void> {
   el('host').textContent = host;
   estado.hidden = true;
   el('conteudo').hidden = false;
+  void caberNoConteudo(janelasDe(api), () => medidasDoDocumento(document, window));
 
   const permitir = el<HTMLButtonElement>('permitir');
   const negar = el<HTMLButtonElement>('negar');

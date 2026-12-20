@@ -63,6 +63,62 @@ export async function enviarDecisao(enviar: Enviar, fluxo: string, valor: unknow
   }
 }
 
+/** As medidas que decidem se o conteúdo cabe: as do documento e a da janela inteira, com a barra de título. */
+export interface MedidasDaJanela {
+  /** A altura do conteúdo (`scrollHeight` do documento). */
+  conteudo: number;
+  /** A altura visível da página (`innerHeight`). */
+  visivel: number;
+  /** A altura da janela inteira, como o navegador a informa (`windows.Window.height`). */
+  alturaDaJanela: number;
+  /** O teto: a altura útil da tela. */
+  maxima: number;
+}
+
+/**
+ * A altura nova da janela para o conteúdo caber sem rolar, ou `null` quando já cabe (ou quando o teto
+ * da tela não deixa crescer). A janela abre com uma altura fixa que inclui a barra de título, e a
+ * barra e a escala da fonte mudam por sistema: no Ubuntu, a confirmação abria com o botão "Assinar"
+ * abaixo da dobra (teste do Cairo, 2026-12-20).
+ */
+export function alturaParaCaber(m: MedidasDaJanela): number | null {
+  const falta = Math.ceil(m.conteudo - m.visivel);
+  if (falta <= 0) return null;
+  const nova = Math.min(m.alturaDaJanela + falta, Math.floor(m.maxima));
+  return nova > m.alturaDaJanela ? nova : null;
+}
+
+/** O que `caberNoConteudo` usa da API de janelas (a de verdade é `api.windows`; os testes passam uma falsa). */
+export interface JanelasDoNavegador {
+  getCurrent(): Promise<{ id?: number | undefined; height?: number | undefined }>;
+  update(id: number, mudanca: { height: number }): Promise<unknown>;
+}
+
+/**
+ * Cresce a janela até o conteúdo caber, depois de a página desenhá-lo. A API de janelas não pede
+ * permissão no manifesto. Qualquer falha é silenciosa: a janela continua rolável, como antes.
+ */
+export async function caberNoConteudo(janelas: JanelasDoNavegador, medir: () => Omit<MedidasDaJanela, 'alturaDaJanela'>): Promise<void> {
+  try {
+    const atual = await janelas.getCurrent();
+    if (atual.id === undefined || atual.height === undefined) return;
+    const nova = alturaParaCaber({ ...medir(), alturaDaJanela: atual.height });
+    if (nova !== null) await janelas.update(atual.id, { height: nova });
+  } catch {
+    // A janela continua rolável.
+  }
+}
+
+/** A API de janelas do navegador na forma de `JanelasDoNavegador` (a dela tem sobrecargas com callback). */
+export function janelasDe(api: typeof chrome): JanelasDoNavegador {
+  return { getCurrent: () => api.windows.getCurrent(), update: (id, mudanca) => api.windows.update(id, mudanca) };
+}
+
+/** As medidas do documento de verdade. */
+export function medidasDoDocumento(doc: Document, win: Window): Omit<MedidasDaJanela, 'alturaDaJanela'> {
+  return { conteudo: doc.documentElement.scrollHeight, visivel: win.innerHeight, maxima: win.screen.availHeight };
+}
+
 export const dormirDeVerdade = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** O que a trava precisa saber da janela; a de verdade é `ambienteDoDocumento`, os testes passam uma falsa. */
