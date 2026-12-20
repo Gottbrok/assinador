@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+## 1.2.1 (2026-12-20)
+
 - As janelas de confirmação e de permissão crescem até o conteúdo caber, depois de desenhá-lo (`caberNoConteudo`
   em `janela.ts`, pela API de janelas, sem permissão nova no manifesto; o teto é a altura útil da tela, e falha da
   API deixa a janela rolável como antes). A janela abre com uma altura fixa que inclui a barra de título, e a barra
