@@ -157,7 +157,7 @@ test('as opções listam o endereço, as versões e o diagnóstico sem CPF; remo
   await expect(opcoes.locator('#versao-programa')).toContainText('1.0.0');
   await opcoes.locator('#gerar-diagnostico').click();
   await expect(opcoes.locator('#diagnostico')).toBeVisible({ timeout: 30_000 });
-  await expect(opcoes.locator('#diagnostico')).toContainText('Extensão: versão 1.0.0');
+  await expect(opcoes.locator('#diagnostico')).toContainText(`Extensão: versão ${VERSAO_DA_EXTENSAO}`);
   await expect(opcoes.locator('#diagnostico')).not.toContainText('12345678901');
   await opcoes.locator('#permissoes button').click();
   await expect(opcoes.locator('#permissoes li')).toHaveCount(0);
