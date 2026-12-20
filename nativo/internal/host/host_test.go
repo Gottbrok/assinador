@@ -129,6 +129,9 @@ func novoCenario(t *testing.T, exigePin bool) *cenario {
 		ChamadorOk: true,
 		Provedores: []assinatura.Provedor{p},
 		Chaves:     []bilhete.Chave{chaveDoBilhete},
+		// Os cenários emitem só o ES256: o modo do release (o par da Confidata) se prova à parte,
+		// em `modos_release_test.go`.
+		Modos:      map[string]bilhete.Modo{origem.Confidata: bilhete.ModoClassico, origem.Ushield: bilhete.ModoClassico},
 		Agora:      func() time.Time { return agoraFixo },
 		Versao:     "0.1.0-teste",
 		Plataforma: "linux-amd64",

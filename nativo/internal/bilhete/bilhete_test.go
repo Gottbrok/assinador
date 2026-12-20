@@ -299,14 +299,6 @@ func TestConfereOsCasosDoPar(t *testing.T) {
 	}
 }
 
-// O release confere todo emissor em `classico` até o servidor dele emitir os dois bilhetes em
-// produção: virar o modo aqui é decisão de um release, com o servidor já híbrido.
-func TestModosDoReleaseSaoClassicos(t *testing.T) {
-	if len(ModosDoPrograma) != 2 || ModosDoPrograma["confidata"] != ModoClassico || ModosDoPrograma["ushield"] != ModoClassico {
-		t.Fatalf("modos do release: %v", ModosDoPrograma)
-	}
-}
-
 // Entrada hostil nunca derruba a conferência, e nunca passa sem chave.
 func FuzzConferir(f *testing.F) {
 	for _, c := range casosDasFixtures(f) {

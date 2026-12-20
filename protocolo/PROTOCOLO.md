@@ -176,9 +176,11 @@ O programa confere o par (`bilhete.ConferirPar`): cada JWS presente na ordem aci
 presente e inválido recusa com a etapa dele, em qualquer modo; depois a etapa `par` (os dois válidos com a mesma
 carga, chaves do mesmo emissor e ambiente) e a etapa `modo`, as duas `bilhete-invalido`. O MODO é por emissor e é
 do release (`bilhete.ModosDoPrograma`), nunca do pedido: `classico` exige o `bilhete`; `hibrido`, os dois;
-`pos-quantico`, o `bilhetePq`. Hoje o release confere os dois emissores em `classico`: o `bilhetePq`, quando
-vem, é conferido e tem de estar válido, mas não é exigido. Um emissor passa a `hibrido` num release novo, depois
-de o servidor dele emitir os dois em produção. As fixtures do par estão em `fixtures/bilhete/casos-par/`.
+`pos-quantico`, o `bilhetePq`. Desde a v1.2.0 o release confere a `confidata` em `hibrido` (o servidor dela
+emite os dois em produção desde 2026-12-14) e o `ushield` em `classico`: o `bilhetePq` do uShield, quando vem, é
+conferido e tem de estar válido, mas não é exigido. O build de desenvolvimento confere os dois em `classico`,
+porque o `host-teste` e os servidores locais emitem só o `bilhete`. Um emissor passa a `hibrido` num release
+novo, depois de o servidor dele emitir os dois em produção. As fixtures do par estão em `fixtures/bilhete/casos-par/`.
 
 **Padrões de origem por emissor:** `confidata` só `^https://[a-z0-9-]{1,63}\.confidata\.app$`;
 `ushield` só `^https://ushield\.app$`. Chave de ambiente `dev` acrescenta

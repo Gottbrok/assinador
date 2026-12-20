@@ -2,6 +2,15 @@
 
 ## Não publicado
 
+- O release passa a conferir a Confidata em `hibrido`: o bilhete dela só vale com o par, o `bilhete` ES256 e o
+  `bilhetePq` ML-DSA-65 sobre a mesma carga (critério 2 do plano de criptografia pós-quântica do Confidata). O
+  servidor da Confidata emite os dois em produção desde 2026-12-14 (`CRIPTO_MODO_BILHETE_DO_ASSINADOR` em
+  `hibrido`), e os testes de assinatura com o cartão A3 de 2026-12-19 passaram por ele. O uShield segue em
+  `classico`, porque emite só o ES256. Os modos passaram a ser do BUILD: `release.go` (o par da Confidata) e
+  `dev.go` (os dois em `classico`, porque o `host-teste` e o Confidata local emitem só o ES256). O `Host` ganhou o
+  campo `Modos`, nulo no programa (vale o do build) e preenchido só nos testes; o teste do release prova pelo host
+  que o bilhete só clássico da Confidata para na etapa `modo`, sem chegar ao provedor. 🚫 Voltar o Console da
+  Confidata a `classico` com este release no ar: ele recusaria todo bilhete dela.
 - O `.sources` do repositório APT declara `Architectures: amd64 arm64`, as que o repositório publica. Numa máquina
   com multiarch (i386 ligado), o `apt update` avisava a cada execução que o índice i386 não existe (o teste do
   Cairo pelo repositório, 2026-12-14). O arquivo é conffile: quem não o alterou recebe o novo na atualização.

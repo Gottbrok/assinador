@@ -14,13 +14,9 @@ const (
 	ModoPosQuantico Modo = "pos-quantico"
 )
 
-// ModosDoPrograma são os modos com que ESTE release confere cada emissor. Mudar um modo é um release
-// novo: o emissor passa a `hibrido` aqui só depois de emitir os dois bilhetes em produção (o
-// servidor vira primeiro, e o programa que exige as duas vem depois).
-var ModosDoPrograma = map[string]Modo{
-	"confidata": ModoClassico,
-	"ushield":   ModoClassico,
-}
+// ModosDoPrograma (os modos com que o programa confere cada emissor) mora em `release.go` e em
+// `dev.go`: o release segue o que cada servidor emite em produção, e o build de desenvolvimento
+// segue o que o `host-teste` e os servidores locais emitem.
 
 // Par são os dois bilhetes que a extensão repassa. `nil` é ausente; texto vazio é presente (e
 // inválido na forma).

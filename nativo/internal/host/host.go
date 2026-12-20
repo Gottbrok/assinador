@@ -32,7 +32,10 @@ type Host struct {
 	ChamadorOk bool
 	Provedores []assinatura.Provedor
 	// Chaves são as chaves de bilhete em que o programa acredita (`bilhete.ChavesDoPrograma`).
-	Chaves     []bilhete.Chave
+	Chaves []bilhete.Chave
+	// Modos são os modos com que o programa confere cada emissor. Nulo (o do programa de verdade, em
+	// `cmd/assinador`) vale `bilhete.ModosDoPrograma`, o do build; só os testes o preenchem.
+	Modos      map[string]bilhete.Modo
 	Agora      func() time.Time
 	Versao     string
 	Plataforma string

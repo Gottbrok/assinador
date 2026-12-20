@@ -91,12 +91,17 @@ func (h *Host) listar(ctx context.Context) protocolo.DadosDoListar {
 func (h *Host) prepararAto(ctx context.Context, p mensagens.Pedido) (achado, *x509.Certificate, bilhete.Bilhete, *protocolo.Erro) {
 	agora := h.Agora()
 	// O par (PQ-F7): o `bilhete` sempre, o `bilhetePq` quando veio, e o modo de cada emissor é o do
-	// release (`bilhete.ModosDoPrograma`), nunca o do pedido.
+	// build (`bilhete.ModosDoPrograma`: o do release em `release.go`, o de desenvolvimento em
+	// `dev.go`), nunca o do pedido.
 	par := bilhete.Par{Bilhete: &p.Bilhete}
 	if p.TemBilhetePq {
 		par.BilhetePq = &p.BilhetePq
 	}
-	r := bilhete.ConferirPar(par, h.Chaves, bilhete.Entrada{Origem: p.Origem, Digest: p.Digest, CertificadoSha256: p.Ref, Agora: agora}, bilhete.ModosDoPrograma)
+	modos := h.Modos
+	if modos == nil {
+		modos = bilhete.ModosDoPrograma
+	}
+	r := bilhete.ConferirPar(par, h.Chaves, bilhete.Entrada{Origem: p.Origem, Digest: p.Digest, CertificadoSha256: p.Ref, Agora: agora}, modos)
 	if !r.OK {
 		return achado{}, nil, bilhete.Bilhete{}, r.Erro()
 	}

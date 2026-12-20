@@ -16,6 +16,14 @@ import (
 	"github.com/Gottbrok/assinador/nativo/internal/origem"
 )
 
+// ModosDoPrograma no build de DESENVOLVIMENTO: os dois emissores em `classico`. O `host-teste` e o
+// Confidata local emitem só o ES256, e o build `dev` nunca vai a release (regra 14 do CLAUDE.md). O
+// `bilhetePq` presente continua conferido, e o inválido recusado.
+var ModosDoPrograma = map[string]Modo{
+	"confidata": ModoClassico,
+	"ushield":   ModoClassico,
+}
+
 // ArquivoDeChavesDev é onde o desenvolvedor põe a chave PÚBLICA gerada no console LOCAL (do
 // Confidata ou do ushield) ou pela ferramenta `host-teste`. Nenhuma chave privada de
 // desenvolvimento fica no repositório.

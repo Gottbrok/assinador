@@ -116,3 +116,11 @@ func TestArquivoDeChavesDevRecusaChaveDeTeste(t *testing.T) {
 		t.Fatalf("quebrado: %v %v", c, a)
 	}
 }
+
+// O build de desenvolvimento confere os dois emissores em `classico`: o `host-teste` e o Confidata
+// local emitem só o ES256.
+func TestModosDoDevSaoClassicos(t *testing.T) {
+	if len(ModosDoPrograma) != 2 || ModosDoPrograma["confidata"] != ModoClassico || ModosDoPrograma["ushield"] != ModoClassico {
+		t.Fatalf("modos do build dev: %v", ModosDoPrograma)
+	}
+}
